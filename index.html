@@ -1757,7 +1757,7 @@ function reasonNorm(s){ return String(s==null?'':s).normalize('NFD').replace(/[\
 const REASON_RULES=[
   ['mega',   /mal+et+e? ?mega|mega ?(box|bag|case|mallet)|(box|bag|case|suitcase|briefcase) ?mega/],
   ['danger', /zone dangereuse|probleme livreur|(dangerous|unsafe|risky) (zone|area)|(zone|area) (is )?(dangerous|unsafe)|driver (problem|issue)/],
-  ['nodrv',  /pas de livreur dispo|aucun livreur|pa s de livreur|no (driver|drivers|courier|couriers|rider|riders|captain|captains)( (is |are )?(available|found))?|(driver|drivers|courier|couriers|rider|riders) ?(is |are )?(not |un)available|(no|not|un)available .{0,15}(driver|courier|rider)|driver availability|(lack|shortage) of (driver|courier|rider)|out of (driver|courier|rider)/],
+  ['nodrv',  /pas de livreur dispo|aucun livreur|pa s de livreur|\bno (\w+ ){0,3}(driver|drivers|courier|couriers|rider|riders|captain|captains|delivery (guy|person|partner|agent)s?)\b|\b(driver|drivers|courier|couriers|rider|riders|captain|captains)( \w+)? (is |are |was |were )?(not |un)available|(no|not|un)available (\w+ ){0,3}(driver|courier|rider|captain)|driver availability|(lack|shortage) of (\w+ )?(driver|courier|rider)|out of (\w+ )?(driver|courier|rider)|(driver|courier|rider|captain|livreur)s?\b.{0,30}\b(available|disponible)|\b(available|disponible)\b.{0,30}(driver|courier|rider|captain|livreur)|(unable|failed|could not|couldn t|cannot|can t) (to )?(find|assign|get) .{0,20}(driver|courier|rider)/],
   ['npc',    /non prise en charge|pas pris en charge|(not|never) (been )?(picked up|accepted|taken|handled|taken in charge|handled by (the )?(driver|courier|rider))|(driver|courier|rider) (did not|didn t|didnt|has not|hasn t|refused|rejected|declined|did not accept|not accept)|(refused|rejected|declined|ignored) by (the )?(driver|courier|rider)|order not (picked|accepted|taken|handled)|unhandled|not handled/],
   ['slow',   /trop de temps|trop longue|too long|taking too long|too much time|late delivery|delayed/]
 ];
@@ -1781,16 +1781,8 @@ function reasonList(){
     return {raw:o.raw,key:k,n:o.n,auto,cat:reasonCat(o.raw)};
   });
 }
-function reasonAlertHTML(a){
-  let list=[]; try{ list=reasonList(); }catch(e){}
-  const tot=list.reduce((s,x)=>s+x.n,0);
-  const unk=list.filter(x=>x.cat==='other'&&!Object.prototype.hasOwnProperty.call(REASON_OVR,x.key));
-  const warn=(a.ndaLarge===0 && (a.cAdmin||0)>0 && list.length>0);
-  const msg=warn
-    ? `⚠️ Aucun motif NDA reconnu sur ${fmtInt(tot)} annulations avec motif : les libellés ont sans doute changé. Associe-les une fois, le dashboard s'en souvient.`
-    : `Motifs d'annulation : ${fmtInt(list.length)} libellés distincts, ${fmtInt(unk.length)} classés « Autre ». Vérifie que les NDA sont bien reconnus.`;
-  return `<div class="card" style="margin:0 0 18px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;${warn?'border-color:var(--warn)':''}"><div style="flex:1;min-width:220px;font-size:13px;color:var(--sub)">${msg}</div><button type="button" onclick="openReasonMapper()" style="cursor:pointer;border:1px solid var(--violet);background:var(--violet);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600">⚙️ Associer les motifs d'annulation</button></div>`;
-}
+function reasonAlertHTML(a){ return ''; }
+document.addEventListener('keydown',function(e){ if(e.ctrlKey&&e.shiftKey&&(e.key==='M'||e.key==='m')){ e.preventDefault(); openReasonMapper(); } });
 function openReasonMapper(){
   const old=document.getElementById('reasonMapperOv'); if(old) old.remove();
   const list=reasonList();
