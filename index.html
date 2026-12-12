@@ -113,6 +113,8 @@ th[data-k]:hover{color:var(--ink)}
 .kpi .v{font-size:25px;font-weight:800;letter-spacing:-0.02em}
 .kpi .l{font-size:12.5px;color:var(--sub);margin-top:3px;font-weight:500}
 .kpi.good .v{color:var(--violet)} .kpi.bad .v{color:var(--bad)} .kpi.warn .v{color:var(--warn)}
+.kpi.mixok{border:2px solid #33996b;background:rgba(51,153,107,.10)} .kpi.mixok .v{color:#33996b}
+.kpi.mixko{border:2px solid var(--bad);background:rgba(201,86,63,.10)}
 .grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;margin-bottom:20px}
 @media(max-width:800px){.grid2{grid-template-columns:1fr}}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;overflow-x:auto;box-shadow:var(--shadow-sm)}
@@ -4832,6 +4834,9 @@ window.renderAlerts=function(){
   const canDrv=[...group(P7.filter(x=>x.c==='cAdmin'&&(x.drv||x.ph)),key).entries()].map(([k,a])=>({k,name:a[0].drv||k,n:a.length,t:(tot7.get(k)||[]).length})).filter(x=>x.n>=5&&x.t>0&&x.n/x.t>=0.25).sort((a,b)=>b.n/b.t-a.n/a.t);
   const rej=[...group(P7,x=>x.resto).entries()].map(([r,a])=>({r,n:a.length,rej:a.filter(x=>x.c==='cRest').length})).filter(x=>x.n>=20&&x.rej/x.n>=0.15).sort((a,b)=>b.rej/b.n-a.rej/a.n);
   const slow=[...group(P7.filter(x=>x.wait!=null),x=>x.resto).entries()].map(([r,a])=>({r,n:a.length,w:av(a.map(x=>x.wait))})).filter(x=>x.n>=20&&x.w>30).sort((a,b)=>b.w-a.w);
+  // livreurs qui ne prennent que les courses proches (30 j)
+  const mxT=window.__mixTH?window.__mixTH():{farKm:4,mixShare:10,mixMin:10};
+  const nearD=window.__mixDist?[...group(P.filter(x=>x.c==='delivered'&&x.dn!=null&&x.dn>last-30&&x.dist!=null&&x.dist>0&&x.dist<200&&(x.drv||x.ph)),key).entries()].map(([k,a])=>Object.assign({k,name:a[0].drv||k},window.__mixDist(a,'dist'))).filter(x=>x.st==='near').sort((a,b)=>a.share-b.share||b.n-a.n):[];
   // fraude
   let coll=0; try{ coll=computeReturnCollusion(city==='__ALL__'?rowsAll:rowsAll.filter(r=>S(r['city'])===city)).length; }catch(e){}
   const fast=P7.filter(x=>x.c==='delivered'&&x.dist!=null&&x.dist>=2&&x.tr>0&&x.dist/(x.tr/60)>60).length;
@@ -4842,6 +4847,7 @@ window.renderAlerts=function(){
     al('📉','Livreurs en baisse (−40 % vs semaine d’avant)',decl.length,li(decl,g=>`<li>${esc(g.name||g.k)} — ${g.p7} → ${g.l7} livraisons</li>`),'drivers','Ouvrir Livreurs'),
     al('🧯','Zones en tension (dernier jour)',zones.length,li(zones,z=>`<li>${esc(z.z)} — ${z.n} cmd · ${z.dr} livreur(s)${z.ratio!=null?' · '+fmt(z.ratio)+' cmd/livreur':''}${z.peak!=null?' · pointe '+z.peak+'h':''}</li>`),'plages','Voir les plages horaires'),
     al('🚫','Livreurs avec beaucoup d’annulations admin (≥ 25 % de leurs commandes, 7 j)',canDrv.length,li(canDrv,x=>`<li>${esc(x.name)} — ${x.n} sur ${x.t} commandes (${Math.round(x.n/x.t*100)} %)</li>`),'anomalies','Voir Annulations'),
+    al('📍','Livreurs qui ne prennent que les courses proches (moins de '+mxT.mixShare+' % de courses ≥ '+mxT.farKm+' km, 30 j)',nearD.length,'<div style="max-height:280px;overflow:auto">'+li(nearD,x=>`<li><a href="#" data-fiche="${esc(x.k)}">${esc(x.name)}</a> — ${x.share} % de courses longues (${x.far}/${x.n})</li>`,1000)+'</div>'),
     al('🏪','Restaurants qui refusent (≥ 15 %, 7 j)',rej.length,li(rej,x=>`<li>${esc(x.r)} — ${Math.round(x.rej/x.n*100)} % (${x.rej}/${x.n})</li>`),'resto','Voir Restaurants'),
     al('🐢','Restaurants lents (attente > 30 min, 7 j)',slow.length,li(slow,x=>`<li>${esc(x.r)} — ${fmt(x.w)} min en moyenne (${x.n} cmd)</li>`),'anomalies','Voir Anomalies'),
     al('🕵️','Fraudes à vérifier',coll+fast,`<ul style="margin:6px 0 0;padding-left:18px;font-size:13px"><li>${coll} retour(s) entre livreurs</li><li>${fast} livraison(s) trop rapide(s) pour la distance (7 j)</li></ul>`,'fraud','Ouvrir Fraudes')
@@ -4855,7 +4861,7 @@ window.renderAlerts=function(){
     L2.push(''); L2.push('🔴 Dormants (≥7 j) : '+dorm.length+(dorm.length?' — '+dorm.slice(0,5).map(g=>g.name||g.k).join(', '):''));
     L2.push('📉 En baisse : '+decl.length+(decl.length?' — '+decl.slice(0,5).map(g=>g.name||g.k).join(', '):''));
     L2.push('🧯 Zones en tension : '+zones.length+(zones.length?' — '+zones.slice(0,5).map(z=>z.z).join(', '):''));
-    L2.push('🚫 Livreurs avec beaucoup d’annulations admin : '+canDrv.length+(canDrv.length?' — '+canDrv.slice(0,5).map(x=>x.name).join(', '):'')); L2.push('🏪 Restaurants qui refusent : '+rej.length+(rej.length?' — '+rej.slice(0,3).map(x=>x.r).join(', '):''));
+    L2.push('🚫 Livreurs avec beaucoup d’annulations admin : '+canDrv.length+(canDrv.length?' — '+canDrv.slice(0,5).map(x=>x.name).join(', '):'')); L2.push('📍 Livreurs qui ne prennent que le proche : '+nearD.length+(nearD.length?' — '+nearD.slice(0,5).map(x=>x.name).join(', '):'')); L2.push('🏪 Restaurants qui refusent : '+rej.length+(rej.length?' — '+rej.slice(0,3).map(x=>x.r).join(', '):''));
     L2.push('🐢 Restaurants lents : '+slow.length+(slow.length?' — '+slow.slice(0,3).map(x=>x.r).join(', '):'')); L2.push('🕵️ Fraudes : '+coll+' retour(s) entre livreurs, '+fast+' livraison(s) trop rapide(s)');
     return L2.join('\n');
   };
@@ -5052,8 +5058,8 @@ const DOW=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'], wk0=dn=>dn-((new Date(dn*
 
 // ---------- seuils réglables ----------
 const THK='yassirThresholdsV1';
-const TH_DEF={dormant:7,decline:40,neverDays:3,late:40,waitBad:30,cap:3,minOrd:20,fastDt:15,fastTr:3,discHigh:50,ghostH:4,hardAsg:10,decFrom:60,decTo:30,revBad:2,revCalls:2,accMin:20,accWarn:30,rejMax:30,accMinOffers:5,asgMax:15,payRatio:25,resold:2,lostKw:'livreur|driver|rider|courier|coursier'};
-const TH_META=[['dormant','Livreur dormant après … jours sans livraison','j'],['decline','Livreur « en baisse » si recul de … % vs semaine précédente','%'],['neverDays','Formé « jamais actif » après … jours','j'],['late','Livraison lente au-delà de … min','min'],['waitBad','Attente restaurant trop longue au-delà de … min','min'],['cap','Capacité d’un livreur : commandes par heure','cmd'],['fastDt','Fraude flash : durée totale de livraison ≤ … min','min'],['fastTr','Fraude flash : trajet pickup → livraison ≤ … min','min'],['discHigh','Fraude : remise élevée à partir de … %','%'],['ghostH','Connecté fantôme : heures en ligne par jour à partir de …','h'],['hardAsg','Commande difficile à placer : assignée après … min','min'],['decFrom','Livreur qui décroche : acceptation d’avant au moins …','%'],['decTo','Livreur qui décroche : acceptation récente sous …','%'],['revBad','Avis clients : note considérée comme négative jusqu’à … ★','★'],['revCalls','Avis clients : nombre d’avis négatifs (14 jours) pour entrer au carnet d’appels','avis'],['accMin','Acceptation : taux minimum (en dessous = à bloquer)','%'],['accWarn','Acceptation : « à surveiller » en dessous de','%'],['rejMax','Refus : taux maximum (au-dessus = à bloquer)','%'],['accMinOffers','Acceptation : minimum d’offres envoyées pour décider','offres'],['minOrd','Restaurants : minimum de commandes pour être noté','cmd'],['asgMax','Zones sous-servies : attente d’assignation trop longue au-delà de … min','min'],['payRatio','Rentabilité : ratio paiement livreur / commande en rouge au-delà de … %','%'],['resold','Mallette « revendue plusieurs fois » à partir de … reventes','x'],['lostKw','Motifs d’annulation admin = manque de livreurs (mots-clés séparés par |)','']];
+const TH_DEF={farKm:4,mixMin:10,mixShare:10,dormant:7,decline:40,neverDays:3,late:40,waitBad:30,cap:3,minOrd:20,fastDt:15,fastTr:3,discHigh:50,ghostH:4,hardAsg:10,decFrom:60,decTo:30,revBad:2,revCalls:2,accMin:20,accWarn:30,rejMax:30,accMinOffers:5,asgMax:15,payRatio:25,resold:2,lostKw:'livreur|driver|rider|courier|coursier'};
+const TH_META=[['dormant','Livreur dormant après … jours sans livraison','j'],['decline','Livreur « en baisse » si recul de … % vs semaine précédente','%'],['neverDays','Formé « jamais actif » après … jours','j'],['late','Livraison lente au-delà de … min','min'],['waitBad','Attente restaurant trop longue au-delà de … min','min'],['cap','Capacité d’un livreur : commandes par heure','cmd'],['fastDt','Fraude flash : durée totale de livraison ≤ … min','min'],['fastTr','Fraude flash : trajet pickup → livraison ≤ … min','min'],['discHigh','Fraude : remise élevée à partir de … %','%'],['ghostH','Connecté fantôme : heures en ligne par jour à partir de …','h'],['hardAsg','Commande difficile à placer : assignée après … min','min'],['decFrom','Livreur qui décroche : acceptation d’avant au moins …','%'],['decTo','Livreur qui décroche : acceptation récente sous …','%'],['revBad','Avis clients : note considérée comme négative jusqu’à … ★','★'],['revCalls','Avis clients : nombre d’avis négatifs (14 jours) pour entrer au carnet d’appels','avis'],['accMin','Acceptation : taux minimum (en dessous = à bloquer)','%'],['accWarn','Acceptation : « à surveiller » en dessous de','%'],['rejMax','Refus : taux maximum (au-dessus = à bloquer)','%'],['accMinOffers','Acceptation : minimum d’offres envoyées pour décider','offres'],['minOrd','Restaurants : minimum de commandes pour être noté','cmd'],['asgMax','Zones sous-servies : attente d’assignation trop longue au-delà de … min','min'],['payRatio','Rentabilité : ratio paiement livreur / commande en rouge au-delà de … %','%'],['resold','Mallette « revendue plusieurs fois » à partir de … reventes','x'],['farKm','Mix distances : une course est « longue » à partir de … km','km'],['mixMin','Mix distances : minimum de livraisons (30 j) pour juger un livreur','liv.'],['mixShare','Mix distances : rouge si moins de … % de courses longues','%'],['lostKw','Motifs d’annulation admin = manque de livreurs (mots-clés séparés par |)','']];
 let TH=Object.assign({},TH_DEF,LS(THK,{}));
 function syncExisting(){ [['cnDays',TH.dormant],['plLate',TH.late]].forEach(([id,v])=>{ const e=$(id); if(e&&+e.value!==+v){ e.value=v; ['input','change'].forEach(t=>e.dispatchEvent(new Event(t,{bubbles:true}))); } }); }
 
@@ -5080,6 +5086,17 @@ function T(host,cols,rows,st,lim){ st=st||{}; let R=rows.slice(); const col=cols
   host.innerHTML=`<div style="overflow-x:auto"><table><thead><tr>${cols.map(c=>`<th ${c.v?`data-k="${c.k}" style="cursor:pointer"`:''}>${c.l}${c.k&&st.k===c.k?(st.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${R.map(r=>'<tr>'+cols.map(c=>'<td>'+c.f(r)+'</td>').join('')+'</tr>').join('')||`<tr><td colspan="${cols.length}" style="color:var(--sub)">Aucune donnée</td></tr>`}</tbody></table></div>${n>R.length?`<div style="font-size:12px;color:var(--sub);margin-top:6px">${R.length} lignes sur ${n} affichées</div>`:''}`;
   host.querySelectorAll('th[data-k]').forEach(h=>h.onclick=()=>{ const k=h.dataset.k; st.d=st.k===k?-(st.d||1):1; st.k=k; T(host,cols,rows,st,lim); }); }
 const kpi=(v,l,c)=>`<div class="kpi ${c||''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+// ---- Mix de distances : le livreur prend-il toutes les distances, ou seulement les courses proches ?
+window.__mixTH=()=>({farKm:TH.farKm,mixMin:TH.mixMin,mixShare:TH.mixShare});
+window.__mixDist=function(list,kmKey){
+  const kms=list.map(x=>x[kmKey]).filter(v=>v!=null&&v>0&&v<200), n=kms.length, far=kms.filter(v=>v>=TH.farKm).length, share=n?Math.round(far/n*1000)/10:null;
+  let st='na'; if(n>=TH.mixMin) st=share<TH.mixShare?'near':'mix';
+  return {n,far,share,st};
+};
+const mixKpi=mx=>{ const t=window.__mixTH(), sub=mx.share==null?'':' · '+mx.share+' % ≥ '+t.farKm+' km ('+mx.n+' liv., 30 j)';
+  if(mx.st==='mix') return kpi('Mixte ✅','📏 Distances'+sub,'mixok');
+  if(mx.st==='near') return kpi('Que le proche ⚠️','📏 Distances'+sub,'bad mixko');
+  return kpi('—','📏 Distances (moins de '+t.mixMin+' livraisons en 30 j)'); };
 const card=(h,b,s)=>`<div class="card" style="${s||'margin-bottom:18px'}">${h?`<h3>${h}</h3>`:''}${b}</div>`;
 const lab=t=>`<span style="font-size:13px;color:var(--sub)">${t}</span>`;
 const bar=(t,per)=>`<div class="row" style="gap:8px;margin-bottom:14px"></div>`;
@@ -5373,9 +5390,9 @@ function rFiche0(h){ const {D0,M,P0}=C();
   const R=P0.filter(x=>(x.ph||x.drv)===FK&&x.dn!=null), Dl=R.filter(x=>x.c==='delivered'), tr=LS(TK,{})[FK], bx=Object.values(LS('yassirBrandingV1',{})).filter(r=>{ const o=r.owners||[],c=o[o.length-1]; return c&&c.phone===FK; }), calls=LS(LK,{})[FK]||[], off=LS(OFK,[]).filter(e=>e.k===FK);
   const ac=calcAccept('all',7).rows.find(r=>r.k===FK), d30=[]; for(let d=D0-29;d<=D0;d++) d30.push(g.dc[d]||0); const hc=Array(24).fill(0); Dl.forEach(x=>{ if(x.h!=null) hc[x.h]++; });
   const rs=new Map(); Dl.forEach(x=>rs.set(x.resto,(rs.get(x.resto)||0)+1)); const top=[...rs.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5);
-  const dts=Dl.map(x=>x.dt).filter(v=>v!=null), ws=Dl.map(x=>x.wait).filter(v=>v!=null), pays=Dl.map(x=>x.pay).filter(v=>v>0), nc=R.filter(x=>x.c&&x.c!=='delivered').length;
+  const dts=Dl.map(x=>x.dt).filter(v=>v!=null), ws=Dl.map(x=>x.wait).filter(v=>v!=null), pays=Dl.map(x=>x.pay).filter(v=>v>0), nc=R.filter(x=>x.c&&x.c!=='delivered').length, mx=window.__mixDist(Dl.filter(x=>x.dn>D0-30),'km');
   $('pxFb').innerHTML=`<h3 style="margin:0 0 8px">${esc(nmF(g))} <span style="font-size:13px;color:var(--sub)">· ${phd(g.ph)} · ${esc(g.city)}</span></h3><div class="kpis">${kpi(f0(g.tot),'Livraisons (fichier)')+kpi(Object.keys(g.dc).length,'Jours actifs')+kpi(g.last>=0?fr(g.last)+' ('+(D0-g.last)+' j)':'—','Dernière livraison',D0-g.last>=TH.dormant?'bad':'')+kpi(tr?fr(dnOf(tr.date)):'—','🎓 Formé le')+kpi(bx.length?bx.map(r=>esc(r.serial)).join(', '):'Aucune','🧳 Mallette')+kpi(nc,'Commandes annulées/refusées')}</div>
-  <div class="kpis">${kpi(dts.length?f1(avg(dts))+' min':'—','⏱️ Livraison moy.')+kpi(ws.length?f1(avg(ws))+' min':'—','🍽️ Attente resto moy.')+kpi(pays.length?fda(avg(pays)):'—','💶 Paiement moyen')+kpi(off.length?'Oui ('+fr(dnOf(off[off.length-1].d))+')':'Non','⛔ Bloqué')+(ac?kpi(ac.accR+' %','✅ Acceptation ('+ac.sent+' offres, 7 j)',ac.st==='block'?'bad':ac.st==='watch'?'warn':''):'')}</div>
+  <div class="kpis">${kpi(dts.length?f1(avg(dts))+' min':'—','⏱️ Livraison moy.')+kpi(ws.length?f1(avg(ws))+' min':'—','🍽️ Attente resto moy.')+kpi(pays.length?fda(avg(pays)):'—','💶 Paiement moyen')+kpi(off.length?'Oui ('+fr(dnOf(off[off.length-1].d))+')':'Non','⛔ Bloqué')+(ac?kpi(ac.accR+' %','✅ Acceptation ('+ac.sent+' offres, 7 j)',ac.st==='block'?'bad':ac.st==='watch'?'warn':''):'')+mixKpi(mx)}</div>
   ${window.mbFicheHtml?mbFicheHtml(g.ph,nmF(g)):''}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">${bestSlots(R)}${avisCard(FK)}${card('📅 Livraisons — 30 derniers jours',bars(d30,i=>fr(D0-29+i)),'margin:0')+card('⏰ Livraisons par heure',bars(hc,i=>i+'h','#2563EB')+'<div style="font-size:11px;color:var(--sub);display:flex;justify-content:space-between"><span>0h</span><span>12h</span><span>23h</span></div>','margin:0')+card('🍽️ Restaurants habituels',top.map(t=>'<a href="#" data-resto="'+esc(t[0])+'">'+esc(t[0])+'</a> — <b>'+t[1]+'</b>').join('<br>')||'—','margin:0')+card('📞 Historique des appels',calls.slice().reverse().map(c=>fr(dnOf(c.d))+' · '+esc(c.res)+(c.note?' — '+esc(c.note):'')).join('<br>')||'Aucun appel enregistré','margin:0')}</div>`; }
 
 // ---- Risque de départ ----
