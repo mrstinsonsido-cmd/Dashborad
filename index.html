@@ -721,7 +721,7 @@ th{font-weight:600}
             info.push({f:f,sep:sep,keepIdx:keepIdx});
           }catch(err){ errors.push(f.rel+' : '+err.message); }
         }
-        var K=unified.length, statusU=uIndex['status'], orderU=uIndex['order id'];
+        var K=unified.length, statusU=uIndex['status'], orderU=uIndex['order id'], dU=uIndex['order day'], cur=null;
         var nt=unified.map(function(h){ return DATE_COLS[h]?1:TIME_COLS[h]?2:0; });
         var rows=[], seen=new Map(), dups=0, total=0;
         function pushRow(fields,src){
@@ -736,13 +736,13 @@ th{font-weight:600}
             row[u]=v;
           }
           if(row[statusU]==null) return;
-          total++;
+          total++; if(cur){ cur.n=(cur.n||0)+1; var dv=dU!=null?row[dU]:null; if(typeof dv==='string'&&dv.length===10){ if(!cur.d0||dv<cur.d0) cur.d0=dv; if(!cur.d1||dv>cur.d1) cur.d1=dv; } }
           var key=orderU!=null?row[orderU]:null;
           if(key!=null){ var k2=String(key), at=seen.get(k2); if(at!==undefined){ rows[at]=row; dups++; return; } seen.set(k2,rows.length); }
           rows.push(row);
         }
         for(a=0;a<info.length;a++){
-          var it=info[a], src=new Array(K).fill(-1); it.keepIdx.forEach(function(p){ src[p[1]]=p[0]; });
+          var it=info[a], src=new Array(K).fill(-1); cur=it; it.n=0; it.keepIdx.forEach(function(p){ src[p[1]]=p[0]; });
           if(it.aoa){ for(var r=1;r<it.aoa.length;r++) pushRow(it.aoa[r]||[],src); it.aoa=null; self.postMessage({progress:(a+1)/info.length,name:it.f.rel}); continue; }
           var text=dec(new Uint8Array(await it.f.file.arrayBuffer())); if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
           var sp=it.sep, len=text.length, pos=text.indexOf('\n')+1; if(pos===0) continue;
@@ -756,7 +756,7 @@ th{font-weight:600}
           }
           self.postMessage({progress:(a+1)/info.length,name:it.f.rel});
         }
-        self.postMessage({ok:true,headers:unified,rows:rows,meta:{files:info.map(function(x){ return x.f.rel; }),rows:rows.length,duplicates:dups,readLines:total,errors:errors,ms:Date.now()-t0}});
+        self.postMessage({ok:true,headers:unified,rows:rows,meta:{files:info.map(function(x){ return x.f.rel; }),detail:info.map(function(x){ return {rel:x.f.rel,n:x.n||0,d0:x.d0||'',d1:x.d1||''}; }),rows:rows.length,duplicates:dups,readLines:total,errors:errors,ms:Date.now()-t0}});
       }catch(err){ self.postMessage({ok:false,error:String(err&&err.message||err)}); }
     };
   }
@@ -791,6 +791,8 @@ th{font-weight:600}
       files.sort(function(a,b){ return a.mtime-b.mtime||(a.rel<b.rel?-1:1); });
       if(!files.length){ hideLoad(); toast('Aucun fichier (.csv ou .xlsx) dans le dossier « Commandes » du dossier choisi. Dépose-y tes fichiers puis clique sur Actualiser.',9000); return false; }
       var r=await runWorker(files); showLoad('Préparation des données…',82);
+      var dm={}, sg={}; (r.meta.detail||[]).forEach(function(d){ dm[d.rel]=d; }); files.forEach(function(f){ sg[f.rel]=f.size+'|'+f.mtime; });
+      Y.lastRead={at:Date.now(),total:r.rows.length,dups:r.meta.duplicates||0,errors:r.meta.errors||[],detail:dm,sig:sg};
       if(!r.rows.length){ showError('Aucune commande exploitable dans les fichiers (colonne « status » vide ou absente).'+(r.meta.errors.length?' '+r.meta.errors.join(' ; '):'')); return true; }
       SERVER_MODE=true; document.body.classList.add('srv');
       var rb=$('reloadBtn'); if(rb){ rb.classList.remove('hidden'); rb.textContent='🔄 Actualiser'; }
@@ -869,6 +871,7 @@ th{font-weight:600}
         if(!todo.length) continue;
         todo.sort(function(x,y){ return x.name<y.name?-1:1; });
         var r=await handleImport(imp.kind,todo.map(function(t){ return t.file; }));
+        Y.impMsg=Y.impMsg||{}; todo.forEach(function(t){ Y.impMsg[t.key]=r.ok?'':r.message; });
         if(r.ok){ todo.forEach(function(t){ man[t.key]=t.sig; }); await writeManifest(man); }
         toast(r.message);
       }
@@ -928,19 +931,64 @@ th{font-weight:600}
     var dot=b.querySelector('.ydDot'); if(!dot){ dot=document.createElement('span'); dot.className='ydDot'; dot.style.cssText='position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;border:2px solid #fff'; b.appendChild(dot); }
     dot.style.background=Y.active?'#22C55E':(Y.pending?'#F59E0B':'#9CA3AF');
   }
+
+  // ---------- détail des fichiers du dossier + statut lu / non lu ----------
+  var STAT={ok:['✅ Lu','#16a34a'],no:['⏳ Non lu','#d97706'],chg:['🔄 Modifié depuis la lecture','#d97706'],err:['⚠️ Erreur','#dc2626']};
+  function hx(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function fsz(n){ return n>=1048576?(n/1048576).toFixed(1).replace('.',',')+' Mo':Math.max(1,Math.round(n/1024))+' Ko'; }
+  function fdt(t){ var d=new Date(t), p=function(x){ return String(x).padStart(2,'0'); }; return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear()+' '+p(d.getHours())+':'+p(d.getMinutes()); }
+  function fdd(k){ return k.split('-').reverse().join('/'); }
+  function pill(k,extra){ var s=STAT[k]; return '<span style="font-weight:700;color:'+s[1]+';white-space:nowrap">'+s[0]+'</span>'+(extra&&k==='err'?'<div style="font-size:11px;font-weight:400;white-space:normal;max-width:240px">'+hx(extra)+'</div>':''); }
+  async function fillFiles(box){
+    if(!box) return;
+    box.innerHTML='<p style="font-size:12.5px;opacity:.7;margin:0">Lecture du dossier…</p>';
+    var rows=[], LR=Y.lastRead||null;
+    try{
+      var cf=await listCsv(await sub('Commandes'),0,'',[]);
+      cf.sort(function(a,b){ return a.rel<b.rel?-1:1; });
+      cf.forEach(function(f){
+        var det=LR&&LR.detail&&LR.detail[f.rel], err=LR&&(LR.errors||[]).filter(function(e){ return e.indexOf(f.rel+' : ')===0; })[0], st, info='', msg='';
+        if(err){ st='err'; msg=err.slice(f.rel.length+3); }
+        else if(det){ st=(LR.sig&&LR.sig[f.rel]===f.size+'|'+f.mtime)?'ok':'chg'; info=fmtInt(det.n)+' ligne(s) lue(s)'+(det.d0?' · du '+fdd(det.d0)+' au '+fdd(det.d1):''); }
+        else st='no';
+        rows.push({dir:'Commandes',name:f.rel,what:'Export des commandes',size:f.size,mt:f.mtime,info:info,st:st,msg:msg});
+      });
+    }catch(e){}
+    try{
+      var man=await readManifest();
+      for(var a=0;a<IMPORTS.length;a++){
+        var imp=IMPORTS[a], dirH; try{ dirH=await sub(imp.dir); }catch(e){ continue; }
+        var list=[];
+        for await (var en of dirH.entries()){ var n=en[0], h=en[1]; if(h.kind!=='file'||n.indexOf('~$')===0||n.charAt(0)==='.'||!imp.ext.test(n)) continue; var f=await h.getFile(); list.push({n:n,f:f}); }
+        list.sort(function(x,y){ return x.n<y.n?-1:1; });
+        list.forEach(function(x){
+          var key=imp.kind+'/'+x.n, sig=x.f.size+'|'+Math.round(x.f.lastModified), em=(Y.impMsg&&Y.impMsg[key])||'', st=sigEq(man[key],sig)?'ok':(em?'err':'no');
+          rows.push({dir:imp.dir,name:x.n,what:LABEL[imp.kind]||imp.kind,size:x.f.size,mt:x.f.lastModified,info:'',st:st,msg:em});
+        });
+      }
+    }catch(e){}
+    if(!rows.length){ box.innerHTML='<p style="font-size:12.5px;opacity:.75;margin:0">Aucun fichier trouvé dans les sous-dossiers (Commandes, Livreurs, Mallettes…).</p>'; return; }
+    var nOk=rows.filter(function(r){ return r.st==='ok'; }).length, nNo=rows.filter(function(r){ return r.st==='no'||r.st==='chg'; }).length, nEr=rows.filter(function(r){ return r.st==='err'; }).length;
+    var head='<p style="font-size:13px;margin:0 0 8px"><b>'+nOk+'</b> fichier(s) lu(s) sur <b>'+rows.length+'</b>'+(nNo?' · <span style="color:#d97706;font-weight:700">'+nNo+' non lu(s) / à relire</span>':'')+(nEr?' · <span style="color:#dc2626;font-weight:700">'+nEr+' en erreur</span>':'')
+      +(LR?'<br><span style="font-size:12px;opacity:.75">Dernière lecture des commandes : '+fdt(LR.at)+' · '+fmtInt(LR.total)+' lignes retenues'+(LR.dups?' · '+fmtInt(LR.dups)+' doublon(s) écrasé(s)':'')+'</span>':'')+'</p>';
+    var th='padding:6px 8px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.3px;opacity:.7;border-bottom:1.5px solid var(--line,#ddd);white-space:nowrap', td='padding:6px 8px;border-bottom:1px solid var(--line,#eee);vertical-align:top;font-size:12.5px';
+    var body=rows.map(function(r){ return '<tr><td style="'+td+';word-break:break-all">'+hx(r.name)+'</td><td style="'+td+'">'+hx(r.dir)+'<div style="font-size:11px;opacity:.7">'+hx(r.what)+'</div></td><td style="'+td+';white-space:nowrap">'+fsz(r.size)+'</td><td style="'+td+';white-space:nowrap">'+fdt(r.mt)+'</td><td style="'+td+'">'+(r.info?hx(r.info):'<span style="opacity:.5">—</span>')+'</td><td style="'+td+'">'+pill(r.st,r.msg)+'</td></tr>'; }).join('');
+    box.innerHTML=head+'<div style="max-height:46vh;overflow:auto;border:1px solid var(--line,#ddd);border-radius:10px"><table style="border-collapse:collapse;width:100%"><thead style="position:sticky;top:0;background:var(--panel,#fff)"><tr><th style="'+th+'">Fichier</th><th style="'+th+'">Dossier</th><th style="'+th+'">Taille</th><th style="'+th+'">Modifié le</th><th style="'+th+'">Détail de la lecture</th><th style="'+th+'">Statut</th></tr></thead><tbody>'+body+'</tbody></table></div>';
+  }
   function openMenu(){
     var old=$('ydMenu'); if(old){ old.remove(); return; }
     var m=document.createElement('div'); m.id='ydMenu';
     m.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(30,12,60,.55);display:flex;align-items:center;justify-content:center';
     var btn='font:700 13px inherit;font-family:inherit;padding:10px 14px;border-radius:9px;border:1.5px solid var(--line,#ddd);background:var(--panel,#fff);color:var(--ink,#222);cursor:pointer;text-align:left;width:100%';
     var st=Y.active?'🟢 Connecté : <b>'+Y.name+'</b>':(Y.pending?'🟠 Autorisation nécessaire pour <b>'+Y.name+'</b>':'⚪ Pas encore de dossier choisi');
-    m.innerHTML='<div style="background:var(--panel,#fff);color:var(--ink,#222);border-radius:16px;padding:22px 24px;width:min(440px,92vw);box-shadow:0 20px 60px rgba(0,0,0,.4);font-family:inherit">'
+    m.innerHTML='<div style="background:var(--panel,#fff);color:var(--ink,#222);border-radius:16px;padding:22px 24px;width:min(940px,95vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.4);font-family:inherit">'
       +'<div style="display:flex;align-items:center"><h3 style="margin:0;flex:1">📁 Dossier de données</h3><button type="button" id="ydX" style="border:0;background:none;font-size:18px;cursor:pointer;color:inherit">✕</button></div>'
       +'<p style="font-size:13px;margin:10px 0 4px">'+st+'</p>'
       +'<p style="font-size:12px;opacity:.75;margin:0 0 14px">Choisis <b>Documents\\Yassir Dashboard</b> : le tableau de bord y lit tes fichiers (CSV, Excel) et y enregistre tes données et sauvegardes. C’est le même dossier que l’application Windows. Ne pas ouvrir les deux en même temps.</p>'
+      +'<div id="ydFiles" style="margin:0 0 14px"></div>'
       +'<div style="display:flex;flex-direction:column;gap:8px" id="ydBtns"></div></div>';
     document.body.appendChild(m);
-    var box=m.querySelector('#ydBtns');
+    var box=m.querySelector('#ydBtns'); if(Y.active) fillFiles(m.querySelector('#ydFiles'));
     function add(label,fn){ var b=document.createElement('button'); b.type='button'; b.style.cssText=btn; b.textContent=label; b.onclick=function(){ m.remove(); fn(); }; box.appendChild(b); }
     if(Y.pending) add('✅ Autoriser l’accès au dossier',function(){ Y.pending.requestPermission({mode:'readwrite'}).then(function(p){ if(p==='granted') location.reload(); }); });
     if(Y.active){
@@ -976,6 +1024,16 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
 :root[data-theme="dark"] .pill.n{color:#93B4FF;background:#3B6CFF2B}
 :root[data-theme="dark"] .pill.p{color:#D8B4FE}
 :root[data-theme="dark"] #odBtn,:root[data-theme="dark"] #drvBtn,:root[data-theme="dark"] #bkpBtn,:root[data-theme="dark"] #ydFolderBtn{color:var(--lnk)}
+</style>
+<style id="gdStyle">
+#gDate{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#gDate.hidden{display:none!important}
+#gDate .gd-f{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin:0}
+#gDate input[type=date]{font:inherit;font-size:13px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line,#ddd);border-radius:10px;padding:7px 10px;min-width:138px;cursor:pointer}
+#gDate input[type=date]:focus{outline:none;border-color:var(--violet2,#6d28d9)}
+#gDate .gd-q{font:inherit;font-size:12px;font-weight:700;color:var(--violet2,#6d28d9);background:transparent;border:1.5px solid var(--line,#ddd);border-radius:9px;padding:7px 10px;cursor:pointer}
+#gDate .gd-q:hover,#gDate .gd-q.on{background:var(--violet2,#6d28d9);color:#fff;border-color:var(--violet2,#6d28d9)}
+#gdInfo{font-size:12px;color:var(--sub);white-space:nowrap}
 </style>
 </head>
 <body class="locked">
@@ -1031,7 +1089,7 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
   <div class="sb-search"><svg class="sbs" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg><input id="navSearch" type="text" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher dans le menu"></div>
   <nav id="tabs" class="navv hidden">
     <div class="ng open"><div class="ng-h" role="button" tabindex="0" title="Aujourd’hui"><svg class="ngi" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20V10m6 10V4m6 16v-7m6 7H2"/></svg><span class="ngt">Aujourd’hui</span><svg class="ngc" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.293 8.293a1 1 0 0 1 1.414 0L12 13.586l5.293-5.293a1 1 0 1 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 0 1 0-1.414" clip-rule="evenodd"></path></svg></div><div class="ng-b"><button data-tab="alerts" class="active"><span class="lbl">🔔 Centre d’alertes</span></button><button data-tab="ville"><span class="lbl">🏙️ Dashboard par Ville</span></button><button data-tab="fcast"><span class="lbl">🔮 Prévisions Demain</span></button><button data-tab="weather"><span class="lbl">🌤 Météo Régions</span></button><button data-tab="wk"><span class="lbl">📑 Rapport hebdo</span></button></div></div>
-    <div class="ng"><div class="ng-h" role="button" tabindex="0" title="Livreurs"><svg class="ngi" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M15.915 4a1 1 0 0 1 1-1h1a2 2 0 0 1 2 2h1a1 1 0 1 1 0 2h-1v8q0 .085-.007.168A3.001 3.001 0 0 1 18.915 21a3 3 0 0 1-2.83-4h-6.34a3 3 0 1 1-5.659 0h-.171c-1.059 0-2.115-.905-1.882-2.174.166-.903.54-2.072 1.284-3.04.228-.297.491-.574.792-.817A1.5 1.5 0 0 1 4.415 8h3.5a2 2 0 0 1 1.913 1.415c1.496.997 2.886 1.432 4.192 1.423 1.274-.01 2.565-.443 3.895-1.351V5h-1a1 1 0 0 1-1-1m2 7.819c-1.246.653-2.54 1.008-3.88 1.018-1.086.009-2.166-.21-3.238-.644q.102.16.192.323c.46.83.717 1.735.837 2.484h6.089zM7.915 18a1 1 0 0 0-.98-1h-.04a1 1 0 1 0 1.02 1m1.877-3H4.037c.145-.673.422-1.42.865-1.995C5.361 12.41 5.986 12 6.915 12c1.128 0 1.842.612 2.325 1.485.273.494.449 1.037.552 1.515m8.123 3a1 1 0 1 1 2 0 1 1 0 0 1-2 0" clip-rule="evenodd"></path></svg><span class="ngt">Livreurs</span><svg class="ngc" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.293 8.293a1 1 0 0 1 1.414 0L12 13.586l5.293-5.293a1 1 0 1 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 0 1 0-1.414" clip-rule="evenodd"></path></svg></div><div class="ng-b"><button data-tab="drivers"><span class="lbl">🛵 Livreurs &amp; scores</span></button><button data-tab="mg"><span class="lbl">📋 Driver Liste</span></button><button data-tab="connect"><span class="lbl">📶 Connectivité</span></button><button data-tab="dmap"><span class="lbl">🚴 Carte livreur</span></button><button data-tab="branding"><span class="lbl">🎒 Branding</span></button><button data-tab="verif"><span class="lbl">✅ Vérif. mallette</span></button></div></div>
+    <div class="ng"><div class="ng-h" role="button" tabindex="0" title="Livreurs"><svg class="ngi" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M15.915 4a1 1 0 0 1 1-1h1a2 2 0 0 1 2 2h1a1 1 0 1 1 0 2h-1v8q0 .085-.007.168A3.001 3.001 0 0 1 18.915 21a3 3 0 0 1-2.83-4h-6.34a3 3 0 1 1-5.659 0h-.171c-1.059 0-2.115-.905-1.882-2.174.166-.903.54-2.072 1.284-3.04.228-.297.491-.574.792-.817A1.5 1.5 0 0 1 4.415 8h3.5a2 2 0 0 1 1.913 1.415c1.496.997 2.886 1.432 4.192 1.423 1.274-.01 2.565-.443 3.895-1.351V5h-1a1 1 0 0 1-1-1m2 7.819c-1.246.653-2.54 1.008-3.88 1.018-1.086.009-2.166-.21-3.238-.644q.102.16.192.323c.46.83.717 1.735.837 2.484h6.089zM7.915 18a1 1 0 0 0-.98-1h-.04a1 1 0 1 0 1.02 1m1.877-3H4.037c.145-.673.422-1.42.865-1.995C5.361 12.41 5.986 12 6.915 12c1.128 0 1.842.612 2.325 1.485.273.494.449 1.037.552 1.515m8.123 3a1 1 0 1 1 2 0 1 1 0 0 1-2 0" clip-rule="evenodd"></path></svg><span class="ngt">Livreurs</span><svg class="ngc" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.293 8.293a1 1 0 0 1 1.414 0L12 13.586l5.293-5.293a1 1 0 1 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 0 1 0-1.414" clip-rule="evenodd"></path></svg></div><div class="ng-b"><button data-tab="drivers"><span class="lbl">🛵 Livreurs &amp; scores</span></button><button data-tab="mg"><span class="lbl">📋 Driver Liste</span></button><button data-tab="connect"><span class="lbl">📶 Connectivité</span></button><button data-tab="branding"><span class="lbl">🎒 Branding</span></button><button data-tab="verif"><span class="lbl">✅ Vérif. mallette</span></button></div></div>
     <div class="ng"><div class="ng-h" role="button" tabindex="0" title="Opérations"><svg class="ngi" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3.672 1.009c.133.01.319.036.518.127a1.5 1.5 0 0 1 .639.554c.118.184.17.364.199.495.025.11.042.237.057.34l.003.02L5.438 5H21.06c.142 0 .306 0 .448.012.16.014.4.05.643.192a1.5 1.5 0 0 1 .66.797c.093.265.083.508.067.667-.014.142-.045.303-.072.443l-1.335 7.008c-.082.435-.154.813-.238 1.124-.09.332-.208.655-.417.958a3 3 0 0 1-1.262 1.045 3 3 0 0 1-1.019.23c-.321.024-.707.024-1.149.024H8.76c-.465 0-.87 0-1.205-.026-.357-.027-.711-.088-1.06-.248a3 3 0 0 1-1.28-1.117c-.206-.325-.314-.668-.389-1.017-.07-.33-.125-.73-.188-1.19L3.581 6.137 3.133 3H2a1 1 0 1 1 0-2h1.326c.105 0 .232 0 .346.009M5.717 7l.897 6.597c.069.505.114.829.166 1.074.05.233.094.32.122.365a1 1 0 0 0 .427.373c.048.022.14.053.378.071.25.02.577.02 1.087.02h8.558c.486 0 .796 0 1.034-.018.225-.017.314-.046.362-.067a1 1 0 0 0 .42-.348c.03-.043.075-.125.134-.343.061-.23.12-.535.211-1.012L20.791 7zM7 21a2 2 0 1 1 4 0 2 2 0 0 1-4 0m8 0a2 2 0 1 1 4 0 2 2 0 0 1-4 0" clip-rule="evenodd"></path></svg><span class="ngt">Opérations</span><svg class="ngc" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.293 8.293a1 1 0 0 1 1.414 0L12 13.586l5.293-5.293a1 1 0 1 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 0 1 0-1.414" clip-rule="evenodd"></path></svg></div><div class="ng-b"><button data-tab="pilot"><span class="lbl">🎛️ Pilotage</span></button><button data-tab="plages"><span class="lbl">🕐 Plages horaires</span></button><button data-tab="dt"><span class="lbl">⏱️ DT · Temps de livraison</span></button><button data-tab="maps"><span class="lbl">📍 Cartes</span></button><button data-tab="order"><span class="lbl">📦 Order</span></button><button data-tab="anomalies"><span class="lbl">⚠️ Anomalies &amp; Annulations</span></button><button data-tab="returns"><span class="lbl">↩️ Retours</span></button><button data-tab="resto"><span class="lbl">🍴 Restaurants</span></button><button data-tab="market"><span class="lbl">🛒 Yassir Market</span></button><button data-tab="super"><span class="lbl">🏪 Supermarché</span></button></div></div>
     <div class="ng"><div class="ng-h" role="button" tabindex="0" title="Argent"><svg class="ngi" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></svg><span class="ngt">Argent</span><svg class="ngc" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.293 8.293a1 1 0 0 1 1.414 0L12 13.586l5.293-5.293a1 1 0 1 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 0 1 0-1.414" clip-rule="evenodd"></path></svg></div><div class="ng-b"><button data-tab="mgauto"><span class="lbl">💰 Minimum Garanti</span></button><button data-tab="mb"><span class="lbl">🪙 Malus &amp; bonus</span></button><button data-tab="bpc"><span class="lbl">🎁 Bonus / Pénalités / Compensations</span></button></div></div>
     <div class="ng"><div class="ng-h" role="button" tabindex="0" title="Contrôle"><svg class="ngi" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24" aria-hidden="true"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/></svg><span class="ngt">Contrôle</span><svg class="ngc" xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M5.293 8.293a1 1 0 0 1 1.414 0L12 13.586l5.293-5.293a1 1 0 1 1 1.414 1.414l-6 6a1 1 0 0 1-1.414 0l-6-6a1 1 0 0 1 0-1.414" clip-rule="evenodd"></path></svg></div><div class="ng-b"><button data-tab="fraud"><span class="lbl">🚩 Fraudes</span></button><button data-tab="blocage"><span class="lbl">🚫 Suivi blocage</span></button><button data-tab="clients"><span class="lbl">👤 Clients</span></button></div></div>
@@ -1043,6 +1101,7 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
   <h1>Tableau de Bord Opérations</h1>
   <div class="spacer"></div>
   <span id="fileName"></span>
+  <div id="gDate" class="hidden" title="Période affichée dans toutes les sections"><label class="gd-f"><span>Du</span><input type="date" id="gdFrom" aria-label="Date de début"></label><label class="gd-f"><span>Au</span><input type="date" id="gdTo" aria-label="Date de fin"></label><button type="button" class="gd-q" data-gq="7">7 derniers jours</button><button type="button" class="gd-q" data-gq="1">Dernier jour</button><button type="button" class="gd-q" data-gq="all">Tout</button><span id="gdInfo"></span></div>
   <button type="button" id="reloadBtn" class="hidden" title="Relire les fichiers du dossier donnees">🔄 Recharger le dossier</button>
   <button type="button" id="drvBtn" title="Base livreurs : importer / gérer (nom, numéro, région) — appliquée à toutes les sections" aria-label="Base livreurs"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17h4l3-6h3.5l2.5 6"/><path d="M12.5 11 10 7H7.5"/><path d="M15.5 11l-.8-3.5H17"/><path d="M9.5 17 12.5 11"/></svg></button>
   <button type="button" id="ydFolderBtn" style="display:none" title="Dossier de données" aria-label="Dossier de données"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
@@ -1080,12 +1139,12 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
 
   <div id="errbox" class="errbox hidden"></div>
   <section id="tab-ville" class="hidden">
-    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="citySel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_ville"></div></div>
+    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="citySel"></div></div>
     <div id="villeBody"></div>
   </section>
   <section id="tab-resto" class="hidden">
     <div class="row">
-      <span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="cityRSel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_resto"></div>
+      <span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="cityRSel"></div>
       <span style="font-size:13px;color:var(--sub)">Restaurant :</span><div class="dd" id="restoSel"></div>
     </div>
     <div class="card" style="margin-bottom:18px">
@@ -1102,7 +1161,7 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
   </section>
   <section id="tab-anomalies" class="hidden">
     <div class="row">
-      <span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="anoCitySel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_anomalies"></div>
+      <span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="anoCitySel"></div>
       <input id="anoSearch" class="srch" placeholder="Rechercher (ID commande, restaurant, livreur, zone)">
     </div>
     <div class="card" id="anoTableWrap" style="overflow-x:auto"></div>
@@ -1125,19 +1184,19 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
     <div class="card"><div id="cancTbl"></div></div>
   </section>
   <section id="tab-market" class="hidden">
-    <div class="row"><span style="font-size:13px;color:var(--sub)">Marché :</span><div class="dd" id="marketSel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_market"></div></div>
+    <div class="row"><span style="font-size:13px;color:var(--sub)">Marché :</span><div class="dd" id="marketSel"></div></div>
     <div id="marketBody"></div>
   </section>
   <section id="tab-super" class="hidden">
-    <div class="row"><span style="font-size:13px;color:var(--sub)">Magasin :</span><div class="dd" id="superSel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_super"></div></div>
+    <div class="row"><span style="font-size:13px;color:var(--sub)">Magasin :</span><div class="dd" id="superSel"></div></div>
     <div id="superBody"></div>
   </section>
   <section id="tab-returns" class="hidden">
-    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="retCitySel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_returns"></div></div>
+    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="retCitySel"></div></div>
     <div class="card"><div id="retTbl"></div></div>
   </section>
   <section id="tab-fraud" class="hidden">
-    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="fraudCitySel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_fraud"></div></div>
+    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="fraudCitySel"></div></div>
     <h2 style="font-size:16px;margin:0 0 4px">🛡️ Fraudes — les livreurs à vérifier, par priorité</h2>
     <p style="font-size:13px;color:var(--sub);margin:0 0 18px">Un seul tableau : les livreurs les plus suspects en haut, avec la raison et les commandes concernées.</p>
     <p style="font-size:12.5px;color:var(--sub);margin:0 0 14px">🏍️ Base livreurs : <b id="drvCountFraud">0</b> enregistré(s) — à gérer via l'icône moto en haut de la page (commune à toutes les sections).</p>
@@ -1172,13 +1231,13 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
     <div style="margin-top:8px;font-size:12.5px;color:var(--sub)" id="vmInfo"></div>
   </section>
   <section id="tab-clients" class="hidden">
-    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="cliCitySel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_clients"></div></div>
+    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="cliCitySel"></div></div>
     <h2 style="font-size:16px;margin:0 0 4px">👥 Clients</h2>
     <p style="font-size:13px;color:var(--sub);margin:0 0 18px">Qui sont les clients fidèles, lesquels annulent ou risquent de partir, et combien ça coûte à tes livreurs. Chaque client = une seule ligne, rangé dans un segment.</p>
     <div id="cliBody"></div>
   </section>
   <section id="tab-mg" class="hidden">
-    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="mgCitySel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_mg"></div></div>
+    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="mgCitySel"></div></div>
     <h2 style="font-size:16px;margin:0 0 4px">📋 Driver Liste</h2>
     <p style="font-size:13px;color:var(--sub);margin:0 0 16px">Commandes livrées et annulées par livreur. Clique sur un livreur pour voir le détail de ses commandes.</p>
     <div class="card" style="margin-bottom:18px">
@@ -1195,7 +1254,7 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
     <div id="mgDetail"></div>
   </section>
   <section id="tab-dt" class="hidden">
-    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="dtCitySel"></div><span style="font-size:13px;color:var(--sub)">Jour :</span><div class="dd" id="daySel_dt"></div></div>
+    <div class="row"><span style="font-size:13px;color:var(--sub)">Ville :</span><div class="dd" id="dtCitySel"></div></div>
     <h2 style="font-size:16px;margin:0 0 4px">⏱️ DT — Temps de livraison</h2>
     <p style="font-size:13px;color:var(--sub);margin:0 0 18px">Nombre de commandes livrées par tranche de temps de livraison, et leur pourcentage par rapport au total des commandes livrées.</p>
     <div id="dtBody"></div>
@@ -1576,7 +1635,7 @@ async function odBoot(){
   }catch(e){ console.error(e); }finally{ hideLoad(); }
 }
 function showEmptyState(){
-  ROWS=[]; ALL_ROWS=[]; OD_LOADED=false;
+  ROWS=[]; ALL_ROWS=[]; OD_LOADED=false; { const _g=document.getElementById('gDate'); if(_g) _g.classList.add('hidden'); }
   document.getElementById('empty').classList.remove('hidden');
   document.getElementById('tabs').classList.add('hidden');
   document.getElementById('fileLbl').classList.add('hidden');
@@ -2771,7 +2830,7 @@ function init(){
   const dayItems=Object.keys(dayMap).sort().map(k=>{
     const r=dayMap[k], d=cliDateObj(r); return {key:k,label:fmtOrderDate(r)+' · '+JOURS_FR[d.getUTCDay()]};
   });
-  document.querySelectorAll('[id^="daySel_"]').forEach(el=>buildDayMulti(el.id,dayItems,DAY_SEL,applyDay));
+  buildGlobalDate(dayItems);
 
   // n'afficher que l'onglet actif
   let ab=document.querySelector('#tabs button.active');
@@ -2851,6 +2910,50 @@ function applyCities(keys){
   if(keys.length>=all.size) keys=[];
   const prev={days:DAY_SEL,cities:CITY_SEL};
   CITY_SEL=keys; reapplyFilters(prev);
+}
+
+
+// ===== Sélecteur de dates unique (barre du haut) : valable pour toutes les sections =====
+let GD_KEYS=[];
+function gRangeKeys(){ if(!DAY_SEL||!DAY_SEL.length) return null; const k=DAY_SEL.slice().sort(); return [k[0],k[k.length-1]]; }
+function gRangeDn(){ const g=gRangeKeys(); if(!g) return null; return [Math.floor(Date.parse(g[0]+'T00:00:00Z')/864e5),Math.floor(Date.parse(g[1]+'T00:00:00Z')/864e5)]; }
+function gdFmt(k){ return k.split('-').reverse().join('/'); }
+function buildGlobalDate(items){
+  GD_KEYS=items.map(i=>i.key).sort();
+  const box=document.getElementById('gDate'); if(!box||!GD_KEYS.length) return;
+  box.classList.remove('hidden');
+  const f=document.getElementById('gdFrom'), t=document.getElementById('gdTo'), mn=GD_KEYS[0], mx=GD_KEYS[GD_KEYS.length-1];
+  f.min=t.min=mn; f.max=t.max=mx;
+  const g=gRangeKeys(); f.value=g?g[0]:mn; t.value=g?g[1]:mx;
+  const n=g?GD_KEYS.filter(k=>k>=g[0]&&k<=g[1]).length:GD_KEYS.length;
+  document.getElementById('gdInfo').textContent=n+' jour'+(n>1?'s':'')+' sur '+GD_KEYS.length;
+  const q7=GD_KEYS.slice(-7), q1=GD_KEYS.slice(-1);
+  box.querySelectorAll('.gd-q').forEach(b=>{
+    const w=b.dataset.gq; let on=false;
+    if(w==='all') on=!g; else if(g){ const arr=w==='7'?q7:q1; on=g[0]===arr[0]&&g[1]===arr[arr.length-1]; }
+    b.classList.toggle('on',on);
+  });
+  if(!box._bound){
+    box._bound=true;
+    const go=()=>gdApply(f.value,t.value);
+    f.addEventListener('change',go); t.addEventListener('change',go);
+    box.querySelectorAll('.gd-q').forEach(b=>b.addEventListener('click',()=>{
+      const w=b.dataset.gq;
+      if(w==='all') gdApplyKeys([]); else gdApplyKeys(w==='7'?GD_KEYS.slice(-7):GD_KEYS.slice(-1));
+    }));
+  }
+}
+function gdApply(a,b){
+  if(!a||!b){ buildGlobalDate(GD_KEYS.map(k=>({key:k}))); return; }
+  if(a>b){ const x=a; a=b; b=x; }
+  const keys=GD_KEYS.filter(k=>k>=a&&k<=b);
+  if(!keys.length){ showError('Aucune commande entre le '+gdFmt(a)+' et le '+gdFmt(b)+' : la période précédente est conservée.'); buildGlobalDate(GD_KEYS.map(k=>({key:k}))); return; }
+  gdApplyKeys(keys);
+}
+function gdApplyKeys(keys){
+  applyDay(keys);
+  try{ const a=document.querySelector('#tabs button.active'); if(a) a.click(); }catch(e){ console.error(e); }
+  try{ if(window.mgaRefresh) mgaRefresh(); if(window.mbRefresh) mbRefresh(); }catch(e){ console.error(e); }
 }
 
 function renderVille(city){
@@ -4903,7 +5006,7 @@ function C(){ const rows=ALL_ROWS; let c=CC.get(rows); if(c) return c; const P0=
   c={P0,D0,D1,M}; CC.set(rows,c); return c; }
 const nmF=g=>(DRIVER_DB[g.ph]&&DRIVER_DB[g.ph].name)||g.name||g.k;
 let CITY='*', PN=14; const cf=P=>CITY==='*'?P:P.filter(x=>x.city===CITY);
-const rg=()=>{ const {D0,D1}=C(); return [PN>=9999?D1:D0-PN+1,D0]; };
+const rg=()=>{ const {D0,D1}=C(); const g=gRangeDn(); return g?[Math.max(g[0],D1),Math.min(g[1],D0)]:[D1,D0]; };
 const cities=()=>[...new Set(ALL_ROWS.map(r=>S(r['city'])).filter(Boolean))].sort();
 
 // ---------- composants ----------
@@ -4915,7 +5018,7 @@ function T(host,cols,rows,st,lim){ st=st||{}; let R=rows.slice(); const col=cols
 const kpi=(v,l,c)=>`<div class="kpi ${c||''}"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 const card=(h,b,s)=>`<div class="card" style="${s||'margin-bottom:18px'}">${h?`<h3>${h}</h3>`:''}${b}</div>`;
 const lab=t=>`<span style="font-size:13px;color:var(--sub)">${t}</span>`;
-const bar=(t,per)=>`<div class="row" style="gap:8px;margin-bottom:14px">${lab('Ville :')}<select class="br-in px-city"><option value="*">Toutes</option>${cities().map(c=>`<option ${c===CITY?'selected':''}>${esc(c)}</option>`).join('')}</select>${per?lab('Période :')+`<select class="br-in px-per">${[[7,'7 derniers jours'],[14,'14 derniers jours'],[30,'30 derniers jours'],[9999,'Tout le fichier']].map(([v,l])=>`<option value="${v}" ${v===PN?'selected':''}>${l}</option>`).join('')}</select>`:''}</div>`;
+const bar=(t,per)=>`<div class="row" style="gap:8px;margin-bottom:14px">${lab('Ville :')}<select class="br-in px-city"><option value="*">Toutes</option>${cities().map(c=>`<option ${c===CITY?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`;
 function bind(host,t){ const c=host.querySelector('.px-city'); if(c) c.onchange=()=>{ CITY=c.value; render(t); }; const p=host.querySelector('.px-per'); if(p) p.onchange=()=>{ PN=+p.value; render(t); }; }
 function csv(name,aoa){ const t='\ufeff'+aoa.map(r=>r.map(v=>{ v=v==null?'':String(v); return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(';')).join('\n'); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
 const pill=(t,c)=>`<span class="pill ${c||''}">${t}</span>`;
@@ -5192,12 +5295,16 @@ function rRestoFiche(h){ const {D0,D1,P0}=C(), idx=RI();
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px">${card('📅 Commandes — 30 derniers jours',bars(d30,i=>fr(D0-29+i)),'margin:0')+card('⏰ Commandes par heure',bars(hc,i=>i+'h','#2563EB')+'<div style="font-size:11px;color:var(--sub);display:flex;justify-content:space-between"><span>0h</span><span>12h</span><span>23h</span></div>','margin:0')+card('🧑‍✈️ Livreurs habituels',topD.map(e=>`<a href="#" data-fiche="${esc(e.k)}"><b>${esc(nmF({ph:e.ph,name:e.name,k:e.k}))}</b></a> — <b>${e.n}</b>`).join('<br>')||'—','margin:0')+card('🗺️ Zones livrées',topZ.map(t=>esc(t[0])+' — <b>'+t[1]+'</b>').join('<br>')||'—','margin:0')+card('🚫 Motifs d’annulation',topR.map(t=>esc(t[0])+' — <b>'+t[1]+'</b>').join('<br>')||'Aucune annulation','margin:0')+card('⭐ Avis clients liés à ce restaurant',rv.length?rv.map(r=>fr(r.dnum)+' · '+(r.k==null?'—':r.k+'★')+(r.tags.length?' · '+esc(r.tags.join(', ')):'')+(r.c?'<br><span style="font-size:12px;color:var(--sub)">'+esc(r.c)+'</span>':'')).join('<hr style="border:0;border-top:1px solid #0001;margin:6px 0">'):'Aucun avis rattaché.','margin:0')}</div>`;
   function days(L){ return new Set(L.map(x=>x.dn)).size; } }
 
-// ---- Fiche livreur 360° ----
-function rFiche(h){ const {D0,M,P0}=C();
+// ---- Fiche livreur 360° + Carte livreur (onglet fusionné) ----
+function dmWrap(){ if(window.__dmW) return window.__dmW; const el=document.getElementById('dmBody'); if(!el) return null; const w=document.createElement('div'); w.id='pxFmw'; w.style.marginTop='18px'; w.innerHTML='<h3 style="margin:0 0 4px;font-size:15px">🚴 Carte livreur</h3><p style="font-size:12.5px;color:var(--sub);margin:0 0 10px">Choisis les jours et le mode d’affichage. Seule la zone est affichée, jamais l’adresse du client. <b style="color:#c9563f">Rouge</b> = annulée · <b style="color:#33996b">vert</b> = livrée.</p>'; el.parentNode.insertBefore(w,el); w.appendChild(el); return window.__dmW=w; }
+function rFiche(h){ const w=dmWrap(), park=document.getElementById('tab-dmap'); if(w&&park) park.appendChild(w);
+  rFiche0(h); const {M}=C(), g=FK&&M.get(FK);
+  if(w&&g){ h.appendChild(w); if(window.dmapShow){ const q=g.ph||nmF(g); window.dmapShow(q).catch(e=>console.error(e)); } } }
+function rFiche0(h){ const {D0,M,P0}=C();
   h.innerHTML=`<div class="row" style="gap:8px;margin-bottom:12px"><input class="br-in" id="fQ" placeholder="Nom ou téléphone" value="${esc(FQ)}" style="width:260px"><button class="br-btn" id="fGo">Chercher</button></div><div id="pxFl" style="margin-bottom:12px"></div><div id="pxFb"></div>`;
-  const go=()=>{ FQ=$('fQ').value; const q=NRM(FQ).trim(), res=[]; if(q) M.forEach(g=>{ if(res.length<20&&(NRM(nmF(g)).includes(q)||(g.ph||'').includes(q.replace(/^0/,'')))) res.push(g); });
+  const go=(u)=>{ FQ=$('fQ').value; const q=NRM(FQ).trim(), res=[]; if(q) M.forEach(g=>{ if(res.length<20&&(NRM(nmF(g)).includes(q)||(g.ph||'').includes(q.replace(/^0/,'')))) res.push(g); }); if(u&&res.length===1){ FK=res[0].k; rFiche(h); return; }
     $('pxFl').innerHTML=res.map(g=>`<a href="#" data-fiche="${esc(g.k)}" class="pill" style="margin:0 6px 6px 0;display:inline-block">${esc(nmF(g))} · ${phd(g.ph)}</a>`).join('')||(q?'<span style="color:var(--sub)">Aucun livreur trouvé.</span>':''); };
-  $('fGo').onclick=go; $('fQ').onkeydown=e=>{ if(e.key==='Enter') go(); }; go();
+  $('fGo').onclick=()=>go(1); $('fQ').onkeydown=e=>{ if(e.key==='Enter') go(1); }; go();
   const g=FK&&M.get(FK); if(!g){ $('pxFb').innerHTML='<p style="color:var(--sub)">Cherche un livreur, ou clique sur un nom dans le carnet d’appels.</p>'; return; }
   const R=P0.filter(x=>(x.ph||x.drv)===FK&&x.dn!=null), Dl=R.filter(x=>x.c==='delivered'), tr=LS(TK,{})[FK], bx=Object.values(LS('yassirBrandingV1',{})).filter(r=>{ const o=r.owners||[],c=o[o.length-1]; return c&&c.phone===FK; }), calls=LS(LK,{})[FK]||[], off=LS(OFK,[]).filter(e=>e.k===FK);
   const ac=calcAccept('all',7).rows.find(r=>r.k===FK), d30=[]; for(let d=D0-29;d<=D0;d++) d30.push(g.dc[d]||0); const hc=Array(24).fill(0); Dl.forEach(x=>{ if(x.h!=null) hc[x.h]++; });
@@ -5996,9 +6103,9 @@ function fleetData(){ const A=LS(ACK,{days:{},who:{}}), ds=Object.keys(A.days).s
 const npcKind=m=>{ const c=reasonCat(m); return (c==='nodrv'||c==='mega')?'nodrv':c==='npc'?'drv':c==='slow'?'slow':'other'; }, NPK_L={nodrv:'Pas de livreur disponible',drv:'Non prise en charge (livreur)',slow:'Livraison trop longue',other:'Autre'};
 const fbIn=(k,v)=>`<input class="br-in" list="px-fbl" data-lf="${esc(k)}" value="${esc(v)}" placeholder="Feedback…" style="width:190px">`;
 function bindFb(h,t){ h.querySelectorAll('[data-lf]').forEach(i=>i.onchange=()=>{ const L=LS(LFK,{}); if(S(i.value)) L[i.dataset.lf]=S(i.value); else delete L[i.dataset.lf]; SV(LFK,L); render(t); }); }
-const bar2=(list,per)=>`<div class="row" style="gap:8px;margin-bottom:14px">${lab('Ville :')}<select class="br-in px-city"><option value="*">Toutes</option>${list.map(c=>`<option ${c===CITY?'selected':''}>${esc(c)}</option>`).join('')}</select>${per?lab('Période :')+`<select class="br-in px-per">${[[7,'7 derniers jours'],[14,'14 derniers jours'],[30,'30 derniers jours'],[9999,'Tout']].map(([v,l])=>`<option value="${v}" ${v===PN?'selected':''}>${l}</option>`).join('')}</select>`:''}</div>`;
+const bar2=(list,per)=>`<div class="row" style="gap:8px;margin-bottom:14px">${lab('Ville :')}<select class="br-in px-city"><option value="*">Toutes</option>${list.map(c=>`<option ${c===CITY?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`;
 const maxD=a=>a.reduce((m,x)=>x.d>m?x.d:m,''), minD=a=>a.reduce((m,x)=>!m||x.d<m?x.d:m,'');
-const inW=(d,mx)=>PN>=9999||(mx&&dnOf(d)>dnOf(mx)-PN);
+const inW=(d,mx)=>{ const g=gRangeDn(); if(!g) return true; const x=dnOf(d); return x>=g[0]&&x<=g[1]; };
 function fleetTodo(sc){ const F=fleetData(), ok=c=>!sc||scopeOk(c); return {fr:F.fr.filter(x=>ok(x.city)&&!x.fb).length,frH:F.fr.filter(x=>ok(x.city)&&!x.fb&&x.risk==='H').length,np:F.np.filter(x=>ok(x.city)&&!x.fb).length,as:F.as.filter(x=>ok(x.city)&&x.sent>=TH.accMinOffers&&x.accR!=null&&x.accR<50&&!x.fb).length}; }
 function calcFleetAlerts(){ const F=fleetData(), mf=maxD(F.fr), mn=maxD(F.np), m=new Map(), g=(p,n,c)=>m.get(p)||m.set(p,{ph:p,name:n,city:c,h:0,m:0,n:0}).get(p);
   F.fr.forEach(x=>{ if(x.fb||!x.dp||dnOf(x.d)<=dnOf(mf)-7) return; const o=g(x.dp,x.drv,x.city); if(x.risk==='H') o.h++; else o.m++; }); F.np.forEach(x=>{ if(x.fb||!x.dp||dnOf(x.d)<=dnOf(mn)-14) return; g(x.dp,x.drv,x.city).n++; });
@@ -6112,7 +6219,7 @@ accept:['✅','Acceptation & blocage','Livreurs dont le taux d’acceptation est
 reviews:['📝','Avis clients','Avis clients importés chaque jour, rattachés au livreur et à la région.',rReviews,'Avis clients'],
 accz:['📊','Acceptation par zone & heure','Où les offres sont ignorées : par zone, et par heure via les commandes.',rAccZ,'Acceptation par zone'],
 rfiche:['🍽️','Fiche restaurant','Vue complète d’un restaurant : commandes, attente, livreurs habituels, zones, annulations, avis. Clique sur un nom de restaurant dans n’importe quel tableau pour l’ouvrir.',rRestoFiche,'Fiche restaurant'],
-fiche:['🧑‍✈️','Fiche livreur','Vue complète d’un livreur : activité, heures, restaurants, formation, mallette, appels.',rFiche,'Fiche livreur'],
+fiche:['🧑‍✈️','Fiche & carte livreur','Tape le nom ou le numéro d’un livreur : sa fiche complète (activité, heures, restaurants, formation, mallette, appels) et sa carte (zones, livrées / annulées, liaisons restaurant → zone) s’affichent dans le même onglet.',rFiche,'Fiche & carte livreur'],
 risk:['🚨','Risque de départ','Livreurs encore actifs mais qui décrochent.',rRisk,'Risque de départ'],
 reli:['⭐','Régularité des livreurs','Score de fiabilité par livreur.',rReli,'Régularité livreurs'],
 dup:['🕵️','Doublons & comptes suspects','Numéros partagés, noms multiples, livreurs qui commandent pour eux-mêmes.',rDup,'Doublons & suspects'],
@@ -6141,7 +6248,7 @@ function render(t){ const h=$('px-'+t); if(!h) return; if((!ALL_ROWS||!ALL_ROWS.
 window.pxRender=render;
 // Organisation du menu : chaque rubrique est rangée avec celles qui lui ressemblent (7 groupes principaux)
 const ORG=[['Aujourd’hui',['brief','zones','alerts','calls','ville','fcast','weather','wk']],
- ['Livreurs',['fleet','drivers','fiche','mg','connect','dmap','accept','watch','trained','plan','cases','branding']],
+ ['Livreurs',['fleet','drivers','fiche','mg','connect','accept','watch','trained','plan','cases','branding']],
  ['Opérations',['pilot','plages','dt','maps','cmp','order','anomalies','returns','hard','under','demand','lost','special','proj','resto','rscore','topresto','rfiche','market','super']],
  ['Argent',['mgauto','mb','bpc','rent','prime']],
  ['Contrôle',['fraud','fraudf','npc','accz','risk','reli','dup','blocage','reviews','thr','clients']]];
@@ -7018,11 +7125,7 @@ function barHtml(C){
   const chips=all.map(d=>'<button type="button" class="mga-chip'+(v.off[d]?'':' on')+'" data-act="tday" data-v="'+d+'" title="'+jour(d)+' '+fdate(d)+' — clique pour inclure / exclure">'+jour(d).slice(0,3)+' '+fsh(d)+'</button>').join('');
   return '<div class="card mga-bar">'+
     '<div class="mga-f"><label>Ville</label><div class="mga-seg">'+seg+'</div></div>'+
-    '<div class="mga-f"><label>Du</label><input type="date" class="mga-in" id="mgaFrom" value="'+esc(v.from)+'"></div>'+
-    '<div class="mga-f"><label>Au</label><input type="date" class="mga-in" id="mgaTo" value="'+esc(v.to)+'"></div>'+
-    '<div class="mga-f"><label>Raccourcis</label><div class="mga-bt">'+
-      '<button type="button" class="mga-btn" data-act="shift" data-v="-7">◀ 7 j</button><button type="button" class="mga-btn" data-act="shift" data-v="7">7 j ▶</button>'+
-      '<button type="button" class="mga-btn" data-act="last7">7 derniers jours</button><button type="button" class="mga-btn" data-act="lastday">Dernier jour</button><button type="button" class="mga-btn" data-act="all">Tout</button></div></div>'+
+    '<div class="mga-f"><label>Période</label><div class="mga-note" style="margin:0">'+(window.gRangeKeys&&gRangeKeys()?'celle choisie en haut de la page':'les 31 derniers jours (« Tout » est choisi en haut de la page)')+'</div></div>'+
     '<div class="mga-f" style="margin-left:auto"><label>&nbsp;</label><button type="button" class="mga-btn pri" data-act="export">⬇️ Exporter en Excel</button></div>'+
     '<div style="flex-basis:100%"><label class="mga-lbl">Jours pris en compte <span class="mga-m">(clique sur un jour pour l’enlever / le remettre)</span></label><div class="mga-bt">'+chips+'</div></div>'+
     '<div class="mga-note" style="flex-basis:100%;margin:0">'+rng+' · <b>'+rangeDays().length+' jour(s) calculé(s)</b> sur '+all.length+(all.length>=92?' (limité à 92)':'')+'</div></div>';
@@ -7098,9 +7201,11 @@ function dayHtml(ct,day,di,res){
     '<div style="overflow:auto;margin-top:10px"><table><thead><tr><th>Zone</th><th>Nom</th><th>Numéro</th><th>Nb H connectés</th><th>Garantie totale</th><th class="num">Courses réalisées</th><th class="num">Montant</th>'+SLOTS.map(s=>'<th>'+s[1]+'</th>').join('')+'<th>Commentaire</th></tr></thead><tbody>'+tr+
     '<tr class="mga-tot"><td colspan="5"><b>Total</b></td><td class="num"><b>'+sd+'</b></td><td class="num"><b>'+da(sa)+'</b></td><td colspan="5"></td></tr></tbody></table></div></details>';
 }
+function gSync(C){ const all=C.days; if(!all.length) return; let a,b; const g=window.gRangeKeys&&gRangeKeys(); if(g){ a=g[0]; b=g[1]; } else { b=all[all.length-1]; a=addD(b,-30); if(a<all[0]) a=all[0]; } const v=S.view; if(v.from!==a||v.to!==b){ v.from=a; v.to=b; v.off={}; save(); } }
+window.mgaRefresh=function(){ if($('mgaBody')) render(); };
 function render(){
   const body=$('mgaBody'); if(!body) return;
-  const y=window.scrollY, C=prep(); ensureView(C);
+  const y=window.scrollY, C=prep(); ensureView(C); gSync(C);
   const days=rangeDays(), all=cities().map(ct=>({ct:ct,res:activeDrivers(ct).map(d=>calc(d,days,C))}));
   let h=barHtml(C);
   if(!C.days.length) h+='<div class="errbox" style="margin:16px 0 0">📂 Importe d’abord ton fichier de commandes (bouton en haut) : le MG sera calculé à partir des commandes livrées de chaque livreur.</div>';
@@ -7488,6 +7593,13 @@ $('tabs').addEventListener('click',e=>{
   if(!st.built){ st.src=ALL_ROWS; if(!ALL_ROWS||!ALL_ROWS.length){ $(st.p+'Body').innerHTML='<div class="card"><p style="color:var(--sub);margin:0">Charge d’abord le fichier des commandes.</p></div>'; return; } build(st); }
   else if(st.map) setTimeout(()=>st.map.invalidateSize(),80);
 });
+window.dmapShow=async function(q){
+  if(!ALL_ROWS||!ALL_ROWS.length) return; const st=D;
+  if(st.built&&st.src!==ALL_ROWS){ st.built=false; if(st.map){ try{ st.map.remove(); }catch(e){} st.map=null; } st.ent=null; }
+  if(!st.built){ st.src=ALL_ROWS; build(st); const qi=$(st.p+'Q'), gb=$(st.p+'Go'); if(qi) qi.style.display='none'; if(gb) gb.style.display='none'; }
+  else if(st.map) setTimeout(()=>st.map.invalidateSize(),80);
+  $(st.p+'Q').value=q; st.ent=null; await draw(st);
+};
 })();
 
 </script>
@@ -8134,7 +8246,7 @@ window.mbFicheHtml=function(ph,name){
 const ST={t:'all',reg:'',from:'',to:'',st:'ok',cause:'',q:'',news:false,lim:200,built:false};
 const KPI=(v,l,cl)=>typeof kpi==='function'?kpi(v,l,cl):`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
 function filtered(){
-  const D=load(), q=nrm(ST.q), qd=ST.q.replace(/\D/g,'').slice(-9), nw=new Set((D.last&&D.last.newKeys)||[]), f=dnIso(ST.from), t=dnIso(ST.to);
+  const D=load(), q=nrm(ST.q), qd=ST.q.replace(/\D/g,'').slice(-9), nw=new Set((D.last&&D.last.newKeys)||[]), g=window.gRangeKeys&&gRangeKeys(), f=dnIso(g?g[0]:''), t=dnIso(g?g[1]:'');
   return D.recs.filter(r=>{ if(ST.t!=='all'&&r.t!==ST.t) return false; if(ST.st==='ok'&&!valid(r)) return false; if(ST.st==='x'&&valid(r)) return false;
     if(f!=null&&r.d<f) return false; if(t!=null&&r.d>t) return false; if(ST.cause&&r.r!==ST.cause) return false; if(ST.news&&!nw.has(r.k)) return false;
     if(ST.reg&&regionOf(r)!==ST.reg) return false;
@@ -8142,20 +8254,20 @@ function filtered(){
     .sort((a,b)=>b.ts<a.ts?-1:b.ts>a.ts?1:0); }
 const tb=(cols,rows)=>`<div class="mb-w"><table class="mb-t"><thead><tr>${cols.map(c=>'<th>'+c.l+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+cols.map(c=>'<td>'+c.f(r)+'</td>').join('')+'</tr>').join('')||'<tr><td colspan="'+cols.length+'">Aucune donnée</td></tr>'}</tbody></table></div>`;
 window.mbImportFile=function(f){ if(!ST.built) build(); return importFile(f); };
+window.mbRefresh=function(){ if($('mbRes')) draw(); };
 function build(){
   const host=$('mbBody'); ST.built=true;
   host.innerHTML=`<div class="card" style="margin-bottom:14px"><div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><input id="mbFile" type="file" accept=".xlsx,.xls" style="display:none"><button class="br-btn" id="mbImp">📥 Importer le fichier (Excel)</button><button class="cn-btn" id="mbClr">🗑️ Tout effacer</button><span class="mg-msg" id="mbMsg" style="margin:0"></span></div><p id="mbInfo" style="font-size:12.5px;color:var(--sub);margin:8px 0 0"></p></div>
   <div class="card" style="margin-bottom:14px"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center">
     <div class="mpm" id="mbT" style="display:flex;gap:6px"><button type="button" data-t="all">Tous</button><button type="button" data-t="m">Malus</button><button type="button" data-t="b">Bonus</button></div>
     <select id="mbReg" class="br-in"></select><select id="mbCause" class="br-in"></select><select id="mbSt" class="br-in"><option value="ok">Validés (hors annulés / doublons)</option><option value="all">Tous les statuts</option><option value="x">Annulés / doublons / rejetés</option></select></div>
-    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px"><span style="font-size:13px;color:var(--sub)">Du</span><input type="date" id="mbFrom" class="br-in"><span style="font-size:13px;color:var(--sub)">au</span><input type="date" id="mbTo" class="br-in">
-    <button class="cn-btn" data-qk="7">7 j</button><button class="cn-btn" data-qk="30">30 j</button><button class="cn-btn" data-qk="0">Tout</button>
+    <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px"><span style="font-size:12.5px;color:var(--sub)">📅 Période : celle choisie en haut de la page</span>
     <input id="mbQ" class="srch" placeholder="🔎 Numéro, nom du livreur ou n° de commande" style="flex:1 1 260px"><label style="font-size:13px"><input type="checkbox" id="mbNew"> Nouveaux du dernier import</label><button class="cn-btn" id="mbXl">📥 Exporter la vue (Excel)</button></div></div>
   <div id="mbRes"></div>`;
   $('mbImp').onclick=()=>$('mbFile').click(); $('mbFile').onchange=e=>{ const f=e.target.files[0]; if(f) importFile(f); e.target.value=''; };
   $('mbClr').onclick=()=>{ if(!confirm('Effacer tous les malus et bonus enregistrés ?')) return; DB={recs:[],last:null}; LSs(KEY,DB); fill(); draw(); badge(); };
   $('mbT').querySelectorAll('button').forEach(b=>b.onclick=()=>{ ST.t=b.dataset.t; draw(); });
-  [['mbReg','reg'],['mbCause','cause'],['mbSt','st'],['mbFrom','from'],['mbTo','to']].forEach(([i,k])=>$(i).onchange=e=>{ ST[k]=e.target.value; draw(); });
+  [['mbReg','reg'],['mbCause','cause'],['mbSt','st']].forEach(([i,k])=>$(i).onchange=e=>{ ST[k]=e.target.value; draw(); });
   $('mbQ').oninput=e=>{ ST.q=e.target.value; clearTimeout(build.t); build.t=setTimeout(draw,200); };
   $('mbNew').onchange=e=>{ ST.news=e.target.checked; draw(); };
   host.querySelectorAll('[data-qk]').forEach(b=>b.onclick=()=>{ const n=+b.dataset.qk, D=load(); if(!n){ ST.from=ST.to=''; } else { const mx=Math.max(0,...D.recs.map(r=>r.d)); ST.to=new Date(mx*DAY).toISOString().slice(0,10); ST.from=new Date((mx-n+1)*DAY).toISOString().slice(0,10); } $('mbFrom').value=ST.from; $('mbTo').value=ST.to; draw(); });
