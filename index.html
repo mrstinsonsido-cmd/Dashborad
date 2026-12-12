@@ -1026,14 +1026,21 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
 :root[data-theme="dark"] #odBtn,:root[data-theme="dark"] #drvBtn,:root[data-theme="dark"] #bkpBtn,:root[data-theme="dark"] #ydFolderBtn{color:var(--lnk)}
 </style>
 <style id="gdStyle">
-#gDate{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#gDate{position:relative;display:flex;align-items:center;flex:0 0 auto}
 #gDate.hidden{display:none!important}
-#gDate .gd-f{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);margin:0}
-#gDate input[type=date]{font:inherit;font-size:13px;color:var(--ink);background:var(--panel);border:1.5px solid var(--line,#ddd);border-radius:10px;padding:7px 10px;min-width:138px;cursor:pointer}
-#gDate input[type=date]:focus{outline:none;border-color:var(--violet2,#6d28d9)}
-#gDate .gd-q{font:inherit;font-size:12px;font-weight:700;color:var(--violet2,#6d28d9);background:transparent;border:1.5px solid var(--line,#ddd);border-radius:9px;padding:7px 10px;cursor:pointer}
-#gDate .gd-q:hover,#gDate .gd-q.on{background:var(--violet2,#6d28d9);color:#fff;border-color:var(--violet2,#6d28d9)}
-#gdInfo{font-size:12px;color:var(--sub);white-space:nowrap}
+#gdBtn{display:flex;align-items:center;gap:7px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);background:var(--panel);border:1.5px solid var(--line,#ddd);border-radius:10px;padding:7px 11px;cursor:pointer;white-space:nowrap}
+#gdBtn:hover,#gDate.open #gdBtn{border-color:var(--violet2,#6d28d9)}
+#gdBtn svg{color:var(--violet2,#6d28d9);flex:none}
+#gdPop{display:none;position:absolute;top:calc(100% + 8px);left:0;z-index:2000;width:290px;max-width:92vw;box-sizing:border-box;padding:14px;background:var(--panel);color:var(--ink);border:1.5px solid var(--line,#ddd);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.35);flex-direction:column;gap:10px}
+#gDate.open #gdPop{display:flex}
+#gdPop .gd-f{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px;font-weight:700;color:var(--sub);margin:0}
+#gdPop input[type=date]{flex:1;font:inherit;font-size:13px;color:var(--ink);background:var(--bg,transparent);border:1.5px solid var(--line,#ddd);border-radius:9px;padding:7px 9px;cursor:pointer;min-width:0}
+#gdPop input[type=date]:focus{outline:none;border-color:var(--violet2,#6d28d9)}
+#gdPop .gd-row{display:flex;gap:6px;flex-wrap:wrap}
+#gdPop .gd-q{flex:1 1 auto;font:inherit;font-size:12px;font-weight:700;color:var(--violet2,#6d28d9);background:transparent;border:1.5px solid var(--line,#ddd);border-radius:9px;padding:7px 8px;cursor:pointer;white-space:nowrap}
+#gdPop .gd-q:hover,#gdPop .gd-q.on{background:var(--violet2,#6d28d9);color:#fff;border-color:var(--violet2,#6d28d9)}
+#gdInfo{font-size:12px;color:var(--sub);text-align:center}
+@media (max-width:700px){#gdBtn{padding:7px 9px;font-size:12.5px}#gdPop{position:fixed;top:64px;left:50%;transform:translateX(-50%)}}
 </style>
 </head>
 <body class="locked">
@@ -1101,7 +1108,7 @@ a.pill[data-fiche],a.pill[data-resto],a.pill[data-mbq]{text-decoration:none;back
   <h1>Tableau de Bord Opérations</h1>
   <div class="spacer"></div>
   <span id="fileName"></span>
-  <div id="gDate" class="hidden" title="Période affichée dans toutes les sections"><label class="gd-f"><span>Du</span><input type="date" id="gdFrom" aria-label="Date de début"></label><label class="gd-f"><span>Au</span><input type="date" id="gdTo" aria-label="Date de fin"></label><button type="button" class="gd-q" data-gq="7">7 derniers jours</button><button type="button" class="gd-q" data-gq="1">Dernier jour</button><button type="button" class="gd-q" data-gq="all">Tout</button><span id="gdInfo"></span></div>
+  <div id="gDate" class="hidden"><button type="button" id="gdBtn" title="Choisir la période (valable pour toutes les sections)" aria-haspopup="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span id="gdLbl">Dates</span></button><div id="gdPop" role="dialog" aria-label="Période"><label class="gd-f"><span>Du</span><input type="date" id="gdFrom" aria-label="Date de début"></label><label class="gd-f"><span>Au</span><input type="date" id="gdTo" aria-label="Date de fin"></label><div class="gd-row"><button type="button" class="gd-q" data-gq="7">7 derniers jours</button><button type="button" class="gd-q" data-gq="1">Dernier jour</button><button type="button" class="gd-q" data-gq="all">Tout</button></div><div id="gdInfo"></div></div></div>
   <button type="button" id="reloadBtn" class="hidden" title="Relire les fichiers du dossier donnees">🔄 Recharger le dossier</button>
   <button type="button" id="drvBtn" title="Base livreurs : importer / gérer (nom, numéro, région) — appliquée à toutes les sections" aria-label="Base livreurs"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17h4l3-6h3.5l2.5 6"/><path d="M12.5 11 10 7H7.5"/><path d="M15.5 11l-.8-3.5H17"/><path d="M9.5 17 12.5 11"/></svg></button>
   <button type="button" id="ydFolderBtn" style="display:none" title="Dossier de données" aria-label="Dossier de données"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
@@ -2927,6 +2934,7 @@ function buildGlobalDate(items){
   const g=gRangeKeys(); f.value=g?g[0]:mn; t.value=g?g[1]:mx;
   const n=g?GD_KEYS.filter(k=>k>=g[0]&&k<=g[1]).length:GD_KEYS.length;
   document.getElementById('gdInfo').textContent=n+' jour'+(n>1?'s':'')+' sur '+GD_KEYS.length;
+  { const sh=k=>k.split('-').reverse().join('/'), lb=document.getElementById('gdLbl'); lb.textContent=!g?'Toutes les dates':(g[0]===g[1]?sh(g[0]):sh(g[0]).slice(0,5)+' → '+sh(g[1]).slice(0,5)); }
   const q7=GD_KEYS.slice(-7), q1=GD_KEYS.slice(-1);
   box.querySelectorAll('.gd-q').forEach(b=>{
     const w=b.dataset.gq; let on=false;
@@ -2935,6 +2943,10 @@ function buildGlobalDate(items){
   });
   if(!box._bound){
     box._bound=true;
+    document.getElementById('gdBtn').addEventListener('click',e=>{ e.stopPropagation(); box.classList.toggle('open'); });
+    document.addEventListener('click',e=>{ if(box._busy) return; if(!box.contains(e.target)) box.classList.remove('open'); });
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape') box.classList.remove('open'); });
+    document.getElementById('gdPop').addEventListener('click',e=>e.stopPropagation());
     const go=()=>gdApply(f.value,t.value);
     f.addEventListener('change',go); t.addEventListener('change',go);
     box.querySelectorAll('.gd-q').forEach(b=>b.addEventListener('click',()=>{
@@ -2951,9 +2963,11 @@ function gdApply(a,b){
   gdApplyKeys(keys);
 }
 function gdApplyKeys(keys){
+  const bx=document.getElementById('gDate'); if(bx) bx._busy=true;
   applyDay(keys);
   try{ const a=document.querySelector('#tabs button.active'); if(a) a.click(); }catch(e){ console.error(e); }
   try{ if(window.mgaRefresh) mgaRefresh(); if(window.mbRefresh) mbRefresh(); }catch(e){ console.error(e); }
+  if(bx) bx._busy=false;
 }
 
 function renderVille(city){
