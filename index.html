@@ -566,7 +566,7 @@ th{font-weight:600}
   var IMPORTS=[
     {dir:'Livreurs',kind:'livreurs',ext:/\.(xlsx|xls|csv)$/i},{dir:'Mallettes',kind:'mallettes',ext:/\.(xlsx|xls|csv)$/i},
     {dir:'Avis clients',kind:'reviews',ext:/\.(xlsx|xls|csv)$/i},{dir:'Formation',kind:'formation',ext:/\.(xlsx|xls)$/i},{dir:'Formes',kind:'formes',ext:/\.(xlsx|xls|csv)$/i},
-    {dir:'Suivi flotte',kind:'fleet',ext:/\.(xlsx|xls)$/i},{dir:'Acceptation',kind:'accept',ext:/\.(xlsx|xls|csv)$/i},{dir:'Malus et bonus',kind:'malus',ext:/\.(xlsx|xls)$/i},{dir:'Suivi blocage',kind:'blocage',ext:/\.(xlsx|xls)$/i}];
+    {dir:'Suivi flotte',kind:'fleet',ext:/\.(xlsx|xls)$/i},{dir:'Acceptation',kind:'accept',ext:/\.(xlsx|xls|csv)$/i},{dir:'Malus et bonus',kind:'malus',ext:/\.(xlsx|xls|xlsm|csv)$/i},{dir:'Suivi blocage',kind:'blocage',ext:/\.(xlsx|xls)$/i}];
   var LABEL={livreurs:'Livreurs',mallettes:'Mallettes',reviews:'Avis clients',formation:'Formation',fleet:'Suivi flotte',accept:'Acceptation',formes:'Formés',malus:'Malus et bonus',blocage:'Suivi blocage'};
   var NEEDS_ORDERS={reviews:1,formation:1,formes:1,fleet:1,accept:1};
   var FILEMAP={yassirDriversDB_v1:'livreurs.json',yassirBrandingV1:'branding_mallettes.json'};
@@ -848,7 +848,7 @@ th{font-weight:600}
       else if(kind==='fleet'){ window.pxRender('fleet'); await sleep(200); pick('flFile',files); await sleep(2500); }
       else if(kind==='formes'){ window.pxRender('trained'); await sleep(200); for(i=0;i<files.length;i++){ pick('trFile',[files[i]]); await sleep(2000); } }
       else if(kind==='blocage'){ if(!(await waitFor(function(){ return window.BLK&&window.BLK.importFile; },30000))) throw new Error('rubrique Suivi blocage absente'); await window.BLK.importFile(files[files.length-1]); await sleep(300); }
-      else if(kind==='malus'){ if(typeof window.mbImportFile!=='function') throw new Error('rubrique Malus & bonus absente'); for(i=0;i<files.length;i++){ await window.mbImportFile(files[i]); await sleep(800); } }
+      else if(kind==='malus'){ if(!(await waitFor(function(){ return typeof window.mbImportFile==='function'; },30000))) throw new Error('rubrique Malus & bonus absente'); for(i=0;i<files.length;i++){ await window.mbImportFile(files[i]); await sleep(800); } }
       else if(kind==='formation'){ window.pxRender('trained'); await sleep(200); for(i=0;i<files.length;i++){ pick('fmFile',[files[i]]); await sleep(2000); } }
       return {ok:true,message:'✅ '+LABEL[kind]+' : '+names.length+' fichier'+(names.length>1?'s':'')+' lu'+(names.length>1?'s':'')};
     }catch(e){ return {ok:false,message:'⚠️ '+LABEL[kind]+' : '+((e&&e.message)||e)}; }
@@ -856,6 +856,12 @@ th{font-weight:600}
   var sigEq=function(a,b){ if(!a||!b) return false; var x=String(a).split('|'),y=String(b).split('|'); return x[0]===y[0]&&Math.abs(+x[1]-+y[1])<=1; };
   async function readManifest(){ try{ var d=await sub('Donnees'), fh=await d.getFileHandle('_imports_traites.json'); return JSON.parse(await (await fh.getFile()).text())||{}; }catch(e){ return {}; } }
   async function writeManifest(m){ try{ await writeText(await sub('Donnees'),'_imports_traites.json',JSON.stringify(m)); }catch(e){} }
+  var MALRE=/bonus.{0,3}livreur|livreur.{0,3}bonus|malus/i;
+  async function malusExtra(){ var out=[], i, dh;
+    var scan=async function(d){ try{ for await (var x of d.entries()){ if(x[1].kind==='file'&&MALRE.test(x[0])&&/\.(xlsx|xls|xlsm|csv)$/i.test(x[0])) out.push(x); } }catch(e){} };
+    await scan(Y.root);
+    for(i=0;i<IMPORTS.length;i++){ if(IMPORTS[i].kind==='malus') continue; try{ dh=await sub(IMPORTS[i].dir); await scan(dh); }catch(e){} }
+    return out; }
   var importing=false;
   async function runImports(all){
     if(!Y.active||importing) return; importing=true;
@@ -863,12 +869,14 @@ th{font-weight:600}
       var man=await readManifest(), later=false;
       for(var a=0;a<IMPORTS.length;a++){
         var imp=IMPORTS[a], dirH; try{ dirH=await sub(imp.dir); }catch(e){ continue; }
-        var todo=[];
-        for await (var e of dirH.entries()){
+        var todo=[], cands=[];
+        for await (var e0 of dirH.entries()){ if(imp.kind==='malus'||!MALRE.test(e0[0])) cands.push(e0); }
+        if(imp.kind==='malus') cands=cands.concat(await malusExtra());
+        for (var ci=0;ci<cands.length;ci++){ var e=cands[ci];
           var n=e[0], h=e[1]; if(h.kind!=='file'||n.indexOf('~$')===0||n.charAt(0)==='.'||!imp.ext.test(n)) continue;
           var f=await h.getFile(); if(Date.now()-f.lastModified<2000){ later=true; continue; }
           var key=imp.kind+'/'+n, sig=f.size+'|'+Math.round(f.lastModified);
-          if(!all&&sigEq(man[key],sig)&&!(imp.kind==='blocage'&&window.BLK&&window.BLK.empty&&window.BLK.empty())) continue; todo.push({name:n,file:f,key:key,sig:sig});
+          if(!all&&sigEq(man[key],sig)&&!(imp.kind==='blocage'&&window.BLK&&window.BLK.empty&&window.BLK.empty())&&!(imp.kind==='malus'&&window.mbEmpty&&window.mbEmpty())) continue; todo.push({name:n,file:f,key:key,sig:sig});
         }
         if(!todo.length) continue;
         todo.sort(function(x,y){ return x.name<y.name?-1:1; });
@@ -8251,6 +8259,9 @@ const nrm=s=>String(s==null?'':s).normalize('NFD').replace(/[\u0300-\u036f]/g,''
 const DAY=864e5, KEY='yassirMalBonV1', CFG='yassirMalBonCfgV1';
 const LSg=(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } };
 const LSs=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } };
+const idbOpen=()=>new Promise((res,rej)=>{ const r=indexedDB.open('yassirMalBonIDB',1); r.onupgradeneeded=()=>r.result.createObjectStore('s'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+const idbGet=async k=>{ const db=await idbOpen(); return new Promise(res=>{ const q=db.transaction('s').objectStore('s').get(k); q.onsuccess=()=>res(q.result==null?null:q.result); q.onerror=()=>res(null); }); };
+const idbSet=async(k,v)=>{ const db=await idbOpen(); return new Promise((res,rej)=>{ const t=db.transaction('s','readwrite'); t.objectStore('s').put(v,k); t.oncomplete=()=>res(true); t.onerror=()=>rej(t.error); }); };
 const fN=v=>Math.round(v||0).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g,' ');
 const frD=dn=>{ const s=new Date(dn*DAY).toISOString().slice(0,10); return s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4); };
 const dnIso=v=>v?Math.floor(Date.parse(v+'T00:00:00Z')/DAY):null;
@@ -8283,7 +8294,13 @@ function parse(aoa){
   return {recs:out,skipped}; }
 
 // ---------- stockage ----------
-let DB=null; const load=()=>{ if(!DB){ DB=LSg(KEY,{recs:[],last:null}); } return DB; };
+let DB={recs:[],last:null}, HY=false; const load=()=>DB;
+const saveDB=async()=>{ try{ await idbSet(KEY,DB); return true; }catch(e){ console.error(e); return false; } };
+window.mbEmpty=()=>HY&&!DB.recs.length;
+window.mbReady=(async()=>{ try{ let d=await idbGet(KEY); const old=LSg(KEY,null);
+    if(old&&old.recs&&old.recs.length){ if(!d||!d.recs||!d.recs.length){ d=old; DB=d; await saveDB(); } try{ localStorage.removeItem(KEY); }catch(e){} }
+    if(d&&d.recs) DB=d; }catch(e){ console.error(e); }
+  HY=true; try{ if(ST.built){ fill(); draw(); } badge(); }catch(e){} })();
 const cfg=()=>Object.assign({n:3,da:500,days:30},LSg(CFG,{}));
 const stKind=s=>{ const t=nrm(s); return /^annul|doublon|reject|rejet|introuvable/.test(t)?'x':'ok'; };
 const valid=r=>stKind(r.st)==='ok';
@@ -8345,8 +8362,8 @@ function build(){
     <div class="row" style="gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px"><span style="font-size:12.5px;color:var(--sub)">📅 Période : celle choisie en haut de la page</span>
     <input id="mbQ" class="srch" placeholder="🔎 Numéro, nom du livreur ou n° de commande" style="flex:1 1 260px"><label style="font-size:13px"><input type="checkbox" id="mbNew"> Nouveaux du dernier import</label><button class="cn-btn" id="mbXl">📥 Exporter la vue (Excel)</button></div></div>
   <div id="mbRes"></div>`;
-  $('mbImp').onclick=()=>$('mbFile').click(); $('mbFile').onchange=e=>{ const f=e.target.files[0]; if(f) importFile(f); e.target.value=''; };
-  $('mbClr').onclick=()=>{ if(!confirm('Effacer tous les malus et bonus enregistrés ?')) return; DB={recs:[],last:null}; LSs(KEY,DB); fill(); draw(); badge(); };
+  $('mbImp').onclick=()=>$('mbFile').click(); $('mbFile').onchange=e=>{ const f=e.target.files[0]; if(f) importFile(f).catch(()=>{}); e.target.value=''; };
+  $('mbClr').onclick=()=>{ if(!confirm('Effacer tous les malus et bonus enregistrés ?')) return; DB={recs:[],last:null}; saveDB(); fill(); draw(); badge(); };
   $('mbT').querySelectorAll('button').forEach(b=>b.onclick=()=>{ ST.t=b.dataset.t; draw(); });
   [['mbReg','reg'],['mbCause','cause'],['mbSt','st']].forEach(([i,k])=>$(i).onchange=e=>{ ST[k]=e.target.value; draw(); });
   $('mbQ').oninput=e=>{ ST.q=e.target.value; clearTimeout(build.t); build.t=setTimeout(draw,200); };
@@ -8360,19 +8377,19 @@ function fill(){
   const D=load(), regs=[...new Set(D.recs.map(regionOf))].sort(), cs=[...new Set(D.recs.map(r=>r.r))].sort();
   $('mbReg').innerHTML='<option value="">Toutes les régions</option>'+regs.map(r=>`<option${r===ST.reg?' selected':''}>${esc(r)}</option>`).join('');
   $('mbCause').innerHTML='<option value="">Tous les motifs</option>'+cs.map(r=>`<option${r===ST.cause?' selected':''}>${esc(r)}</option>`).join('');
-  const l=D.last; $('mbInfo').innerHTML=D.recs.length?`<b>${fN(D.recs.length)}</b> lignes en mémoire (du ${frD(Math.min(...D.recs.map(r=>r.d)))} au ${frD(Math.max(...D.recs.map(r=>r.d)))}).`+(l?` Dernier import : ${new Date(l.t).toLocaleString('fr-FR')} · <b>${l.newKeys.length}</b> nouvelle(s) ligne(s).`:''):'Aucun fichier importé. Importe la feuille « Réponses au formulaire » (Bonus livreur dispatch) : chaque nouvel import ajoute les nouvelles lignes et met à jour les statuts.'; }
+  const l=D.last; $('mbInfo').innerHTML=D.recs.length?`<b>${fN(D.recs.length)}</b> lignes en mémoire (du ${frD(Math.min(...D.recs.map(r=>r.d)))} au ${frD(Math.max(...D.recs.map(r=>r.d)))}).`+(l?` Dernier import : ${new Date(l.t).toLocaleString('fr-FR')} · <b>${l.newKeys.length}</b> nouvelle(s) ligne(s).`:''):'Aucune donnée. Dépose le fichier Bonus livreur (dispatch) dans le dossier de données : il est lu automatiquement (ou utilise le bouton d’import).'; }
 async function importFile(f){
-  msg('Lecture du fichier…');
+  msg('Lecture du fichier…'); try{ await window.mbReady; }catch(e){}
   try{ const buf=await f.arrayBuffer(), wb=XLSX.read(buf,{type:'array'}); let ws=null;
     for(const n of wb.SheetNames){ const a=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null,range:0}).slice(0,1)[0]||[]; if(a.some(h=>/type d.?attribution/.test(nrm(h)))){ ws=wb.Sheets[n]; break; } }
     if(!ws) throw new Error('Aucune feuille avec la colonne « Choisir le type d’attribution » (feuille Réponses au formulaire).');
     const P=parse(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null})), D=load(), have=new Map(D.recs.map(r=>[r.k,r])), nk=[];
     P.recs.forEach(r=>{ if(have.has(r.k)){ Object.assign(have.get(r.k),r); } else { have.set(r.k,r); nk.push(r.k); } });
     DB={recs:[...have.values()].sort((a,b)=>a.ts<b.ts?-1:1),last:{t:Date.now(),newKeys:nk,n:P.recs.length}};
-    if(!LSs(KEY,DB)) throw new Error('Mémoire du navigateur pleine : impossible d’enregistrer.');
+    if(!(await saveDB())) throw new Error('Impossible d’enregistrer les données (stockage du navigateur indisponible).');
     const nm=nk.filter(k=>k[0]==='m').length; msg('✅ '+P.recs.length+' lignes lues · '+nk.length+' nouvelles ('+nm+' malus, '+(nk.length-nm)+' bonus)'+(P.skipped?' · '+P.skipped+' ligne(s) ignorée(s) (date ou livreur manquant)':'')+'.');
     ST.news=nk.length>0; $('mbNew').checked=ST.news; fill(); draw(); badge();
-  }catch(e){ console.error(e); msg('Import impossible : '+e.message,1); } }
+  }catch(e){ console.error(e); msg('Import impossible : '+e.message,1); throw e; } }
 
 function draw(){
   const D=load(), res=$('mbRes'); $('mbT').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.t===ST.t));
