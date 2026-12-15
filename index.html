@@ -8286,7 +8286,7 @@ function parse(aoa){
     if(ms==null){ skipped++; continue; }
     let phn=toPhone(ph), name=S(nm); if(!phn&&!name&&S(ph)) name=S(ph); if(!phn&&!name){ skipped++; continue; }
     const mail=iMail>=0?S(r[iMail]):'', pay=iPay>=0?S(r[iPay]):'', sent=iSent>=0?toAmt(r[iSent]):0;
-    const o={t,ts:new Date(ms).toISOString().slice(0,16),d:Math.floor(ms/DAY),id:S(id),nm:name.replace(/^[\s\\t]+/,''),ph:phn,a:toAmt(a),x:S(det).replace(/\s+/g,' ').slice(0,240),ag:mail.split('@')[0],st:pay,sent};
+    const o={t,ts:new Date(ms).toISOString().slice(0,16),d:Math.floor(ms/DAY),id:S(id),nm:name.replace(/^[\s\\t]+/,''),ph:phn,a:(v=>v>=1e6?0:v)(toAmt(a)),x:S(det).replace(/\s+/g,' ').slice(0,240),ag:mail.split('@')[0],st:pay,sent};
     if(t==='m'){ const rr=S(rs).replace(/\s+/g,' '); o.r=cap(rr.toLowerCase())||'Autre'; if(/fraude/i.test(rr)) o.r=cap(rr.toLowerCase()); }
     else { o.dist=S(dist).slice(0,40); o.r=causeOf(S(det),S(dist)); }
     o.k=t+'|'+o.ts+'|'+o.id+'|'+(o.ph||nrm(o.nm))+'|'+o.a; out.push(o);
@@ -8425,8 +8425,8 @@ document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closes
   const sec=$('tab-mb'), on=sec&&!sec.classList.contains('hidden');
   if(on&&ST.built){ $('mbQ').value=ST.q; draw(); } else { const b=document.querySelector('#tabs button[data-tab="mb"]'); if(b) b.click(); } });
 const tabs=document.getElementById('tabs');
-if(tabs) tabs.addEventListener('click',e=>{ const b=e.target.closest('button[data-tab]'); if(!b||b.dataset.tab!=='mb') return; DB=null; if(!ST.built) build(); else { fill(); draw(); } if($('mbQ')&&$('mbQ').value!==ST.q){ $('mbQ').value=ST.q; draw(); } });
-try{ DB=null; badge(); }catch(e){}
+if(tabs) tabs.addEventListener('click',e=>{ const b=e.target.closest('button[data-tab]'); if(!b||b.dataset.tab!=='mb') return; if(!ST.built) build(); else { fill(); draw(); } if($('mbQ')&&$('mbQ').value!==ST.q){ $('mbQ').value=ST.q; draw(); } });
+try{ badge(); }catch(e){}
 })();
 </script>
 <style>
