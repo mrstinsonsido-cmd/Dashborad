@@ -5051,7 +5051,15 @@ document.addEventListener('DOMContentLoaded',()=>{
 'use strict';
 const $=id=>document.getElementById(id), S=v=>v==null?'':String(v).trim();
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const MEMF={}; const LS=(k,d)=>{ if(MEMF[k]!==undefined) return MEMF[k]; try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } };
+const MEMF={}; const BIGK=['yassirFleetFraudV1','yassirFleetNpcV1','yassirAcceptV1'];
+const KVP=(()=>{ let db=null; const open=()=>db?Promise.resolve(db):new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('IndexedDB indisponible')); const r=indexedDB.open('YassirFleetKV',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>{ db=r.result; res(db); }; r.onerror=()=>rej(r.error); });
+  const tx=(m,fn)=>open().then(d=>new Promise((res,rej)=>{ const t=d.transaction('kv',m), st=t.objectStore('kv'); let out; try{ out=fn(st); }catch(e){ return rej(e); } t.oncomplete=()=>res(out&&out.result!==undefined?out.result:true); t.onerror=t.onabort=()=>rej(t.error||new Error('écriture annulée')); }));
+  return { put:(k,v)=>tx('readwrite',st=>st.put(v,k)), del:k=>tx('readwrite',st=>st.delete(k)), get:k=>tx('readonly',st=>st.get(k)),
+    load:async()=>{ for(const k of BIGK){ try{ let v=await KVP.get(k); if(v==null){ const o=localStorage.getItem(k); if(o){ v=JSON.parse(o); await KVP.put(k,v); localStorage.removeItem(k); } } if(v!=null) MEMF[k]=v; }catch(e){ console.warn('KV',k,e); } } } }; })();
+const KVREADY=KVP.load();
+const bigSave=async(k,v)=>{ MEMF[k]=v; try{ await KVP.put(k,v); try{ localStorage.removeItem(k); }catch(e){} return true; }catch(e){ console.warn(e); return false; } };
+const bigDel=k=>{ delete MEMF[k]; try{ localStorage.removeItem(k); }catch(e){} KVP.del(k).catch(()=>{}); };
+const LS=(k,d)=>{ if(MEMF[k]!==undefined) return MEMF[k]; try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } };
 const SV=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} };
 const iso=dn=>new Date(dn*864e5).toISOString().slice(0,10), fr=dn=>{ const s=iso(dn); return s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4); };
 const dnOf=s=>Math.floor(Date.parse(s+'T00:00:00Z')/864e5), TODAY=()=>new Date().toISOString().slice(0,10);
@@ -5489,7 +5497,7 @@ function rAccept(h){ const A=LS(ACK,{days:{},who:{}}), ds=Object.keys(A.days).so
   <div class="kpis">${kpi(dec.length,'Livreurs évalués (≥ '+TH.accMinOffers+' offres)')+kpi(nb.length,'⛔ À bloquer',nb.length?'bad':'good')+kpi(nw.length,'👀 À surveiller','warn')+kpi(R.tot.sent?pc(R.tot.acc,R.tot.sent)+' %':'—','Taux d’acceptation global')+kpi(R.tot.sent?pc(R.tot.ign,R.tot.sent)+' %':'—','Offres ignorées')+kpi(R.tot.sent?pc(R.tot.rej,R.tot.sent)+' %':'—','Offres refusées')}</div>
   <div class="row" style="gap:8px"><button class="br-btn" id="acJ">⛔ Marquer tous les « À bloquer » comme bloqués</button><button class="br-btn" id="acCsv">⬇️ Exporter la liste affichée (CSV)</button></div>${card('','<div id="pxAc"></div>')}`;
   $('acImp').onclick=()=>$('acFile').click(); $('acFile').onchange=e=>{ if(e.target.files.length) importAccept(e.target.files,msg); };
-  $('acClr').onclick=()=>{ if(confirm('Effacer toutes les données d’acceptation importées ?')){ localStorage.removeItem(ACK); render('accept'); } };
+  $('acClr').onclick=()=>{ if(confirm('Effacer toutes les données d’acceptation importées ?')){ bigDel(ACK); render('accept'); } };
   $('acCity').onchange=e=>{ ACITY=e.target.value; render('accept'); }; $('acWin').onchange=e=>{ AWIN=+e.target.value; render('accept'); }; $('acSt').onchange=e=>{ AST=e.target.value; render('accept'); };
   const rows=R.rows.filter(r=>AST==='all'||r.st===AST), ST={block:pill('À bloquer','r'),watch:pill('À surveiller','y'),few:pill('Peu d’offres',''),ok:pill('OK','g')};
   $('acCsv').onclick=()=>csv('acceptation_'+(R.last||'')+'.csv',[['Livreur','Téléphone','Ville','Envoyées','Affichées','Acceptées','Refusées','Ignorées','Acceptation %','Refus %','Jours sous le seuil','Statut']].concat(rows.map(r=>[r.name,phd(r.ph),r.city,r.sent,r.disp,r.acc,r.rej,r.ign,r.accR,r.rejR,r.low,r.st])));
@@ -6140,7 +6148,7 @@ function ingestAssign(wb,A){ const sn=wb.SheetNames.find(n=>/assign/i.test(n))||
     A.who[ph]=[S(key('username','livreur')),S(key('city','ville'))]; const f=S(key('feedback')); if(f) FB[ph]={d:dt,t:f.slice(0,100)}; nr++; });
   Object.keys(fresh).forEach(d=>{ A.days[d]=fresh[d]; }); SV(FAK,FB); return {nr,days:Object.keys(fresh).sort()}; }
 function importAccept(files,msg){ const A=LS(ACK,{days:{},who:{}}); let pend=files.length, nd=0, nr=0;
-  const fin=()=>{ if(--pend>0) return; const ks=Object.keys(A.days).sort(); ks.slice(0,Math.max(0,ks.length-35)).forEach(k=>delete A.days[k]); try{ localStorage.setItem(ACK,JSON.stringify(A)); render('accept'); msg(nr+' livreur(s) importé(s) sur '+nd+' jour(s).',true); }catch(e){ msg('Stockage plein : '+e.message); } };
+  const fin=()=>{ if(--pend>0) return; const ks=Object.keys(A.days).sort(); ks.slice(0,Math.max(0,ks.length-35)).forEach(k=>delete A.days[k]); bigSave(ACK,A).then(ok=>{ if(ok){ render('accept'); msg(nr+' livreur(s) importé(s) sur '+nd+' jour(s).',true); } else msg('Stockage plein : impossible d’enregistrer les assignations.'); }); };
   [...files].forEach(f=>{ const rd=new FileReader(); rd.onerror=()=>fin(); rd.onload=()=>{ try{ const wb=XLSX.read(rd.result,{type:'array',cellDates:true}), r=ingestAssign(wb,A); nr+=r.nr; nd+=r.days.length; }catch(e){ msg('Fichier illisible : '+e.message); } fin(); }; rd.readAsArrayBuffer(f); }); }
 // Lecture robuste de l'onglet Fraude : détecte la ligne d'en-têtes, accepte des noms de colonnes variés et des libellés de risque variés
 function sheetObjs(ws){ const A=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null}); let hi=0,best=-1;
@@ -6168,14 +6176,14 @@ function parseFraud(rows,dg){ const out=[]; dg=dg||{};
 function parseNpc(rows){ const out=[]; rows.forEach(r=>{ const o=nz(r), d=toIso(o['date']), id=S(o['commande']); if(!id||!d) return; out.push([d,hh(o['heure']),id,S(o['ville']),S(o['zone']),S(o['restaurant']).slice(0,50),S(o['livreur']),S(o['type livreur']),normPhone(o['tel. livreur']),S(o['motif annulation']).replace(/,\s*$/,'').slice(0,80),S(o['annule par']).slice(0,40),S(o['feedback']).slice(0,120)]); }); return out; }
 function importFleet(files,msg0){ const A=LS(ACK,{days:{},who:{}}), FR=new Map(LS(FRK,[]).map(r=>[r[2],r])), NP=new Map(LS(NPK,[]).map(r=>[r[2],r])), meta=LS(FMK2,{}); let pend=files.length, na=0,nf2=0,nn=0, dg={}, shNames=[], errs=[];
   const msg=(t,ok)=>{ meta.rep=t; meta.repOk=!!ok; try{ localStorage.setItem(FMK2,JSON.stringify(meta)); }catch(e){ MEMF[FMK2]=meta; } try{ ['fleet','fraudf','watch','npc','accept'].forEach(render); }catch(e){} try{ msg0&&msg0(t,ok); }catch(e){} };
-  const put=(k,v)=>{ try{ localStorage.setItem(k,JSON.stringify(v)); delete MEMF[k]; return true; }catch(e){ MEMF[k]=v; return false; } };
-  const fin=()=>{ if(--pend>0) return; const lim=iso(dnOf(TODAY())-120), allFr=[...FR.values()], fr0=allFr.filter(r=>r[0]>=lim), np=[...NP.values()].filter(r=>r[0]>=lim), old=allFr.length-fr0.length, ks=Object.keys(A.days).sort(); ks.slice(0,Math.max(0,ks.length-35)).forEach(k=>delete A.days[k]); meta.t=Date.now();
+  const put=(k,v)=>BIGK.includes(k)?bigSave(k,v):Promise.resolve((()=>{ try{ localStorage.setItem(k,JSON.stringify(v)); delete MEMF[k]; return true; }catch(e){ MEMF[k]=v; return false; } })());
+  const fin=async()=>{ if(--pend>0) return; const lim=iso(dnOf(TODAY())-120), allFr=[...FR.values()], fr0=allFr.filter(r=>r[0]>=lim), np=[...NP.values()].filter(r=>r[0]>=lim), old=allFr.length-fr0.length, ks=Object.keys(A.days).sort(); ks.slice(0,Math.max(0,ks.length-35)).forEach(k=>delete A.days[k]); meta.t=Date.now();
     let fr=fr0, warn=[];
     // Fraude et Non prise en charge d'abord (le plus important), puis assignations ; si le stockage du navigateur est plein, on garde les jours les plus récents
-    for(const days of [120,60,30,14]){ const l=iso(dnOf(TODAY())-days); fr=fr0.filter(r=>r[0]>=l); if(put(FRK,fr)){ if(days<120) warn.push('stockage du navigateur presque plein : fraudes gardées sur '+days+' jours seulement ('+fr.length+' commandes)'); break; } fr=null; }
+    for(const days of [120,60,30,14]){ const l=iso(dnOf(TODAY())-days); fr=fr0.filter(r=>r[0]>=l); if(await put(FRK,fr)){ if(days<120) warn.push('stockage du navigateur presque plein : fraudes gardées sur '+days+' jours seulement ('+fr.length+' commandes)'); break; } fr=null; }
     if(fr===null){ fr=fr0; MEMF[FRK]=fr0; warn.push('⚠️ stockage du navigateur plein : fraudes visibles seulement jusqu’au rechargement de la page (vide les données du site pour les conserver)'); }
-    if(!put(NPK,np)) warn.push('⚠️ non prises en charge gardées en mémoire seulement (stockage plein)');
-    if(!put(ACK,A)) warn.push('⚠️ assignations gardées en mémoire seulement (stockage plein)');
+    if(!(await put(NPK,np))) warn.push('⚠️ non prises en charge gardées en mémoire seulement (stockage plein)');
+    if(!(await put(ACK,A))) warn.push('⚠️ assignations gardées en mémoire seulement (stockage plein)');
     const ok=!errs.length&&!warn.length;
     msg((ok?'✅ ':'⚠️ ')+na+' livreurs (assignations) · '+nf2+' commandes à risque (High/Medium) · '+nn+' non prises en charge lues.'+(dg.low?' ('+dg.low+' ligne(s) Low/sans risque ignorée(s))':'')+(dg.bad?' ⚠️ '+dg.bad+' ligne(s) sans n° de commande ou sans date ignorée(s).':'')+(old>0?' ⚠️ '+old+' commande(s) de plus de 120 jours non conservée(s).':'')+(!nf2&&shNames.length?' ⚠️ Aucune ligne Fraude lue. Onglets trouvés : '+shNames.join(', '):'')+(warn.length?' '+warn.join(' · '):'')+(errs.length?' ❌ '+errs.join(' · '):''),ok); };
   [...files].forEach(f=>{ const rd=new FileReader(); rd.onerror=()=>{ errs.push('lecture impossible : '+f.name); fin(); }; rd.onload=()=>{ try{ if(typeof XLSX==='undefined') throw new Error('bibliothèque Excel non chargée (vérifie ta connexion internet)'); const wb=XLSX.read(rd.result,{type:'array',cellDates:true}), sh=re=>wb.SheetNames.find(n=>re.test(NRM(n))), js=n=>XLSX.utils.sheet_to_json(wb.Sheets[n],{raw:true,defval:null});
@@ -6353,7 +6361,7 @@ function mount(){ const nav=$('tabs'), main=document.querySelector('main'); if(!
   const pcx=$('plCash'); if(pcx){ pcx.style.display='none'; const pv=pcx.previousElementSibling; if(pv&&/cash/i.test(pv.textContent)) pv.style.display='none'; } const pp=document.querySelector('#tab-pilot > p'); if(pp) pp.textContent='Vue simple : l’essentiel en un coup d’œil, puis le détail par thème (livraison, livreurs, annulations & argent). Suit la ville choisie dans le Centre d’alertes.';
   document.body.insertAdjacentHTML('beforeend','<datalist id="px-fbl">'+['RAS','Averti','Contacté - va s’améliorer','Fraude confirmée - livreur averti','Pas de fraude','Livreur bloqué','Livreur encadré','Malus mis par CS','Problème app / GPS','Low assignment'].map(x=>'<option value="'+x+'">').join('')+'</datalist>');
   startHelp(); }
-if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount); else mount();
+{ const go=()=>KVREADY.then(mount,mount); if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go(); }
 })();
 </script>
 <script>
