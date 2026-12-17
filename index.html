@@ -5053,7 +5053,7 @@ const $=id=>document.getElementById(id), S=v=>v==null?'':String(v).trim();
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const MEMF={}; const BIGK=['yassirFleetFraudV1','yassirFleetNpcV1','yassirAcceptV1'];
 const KVP=(()=>{ let db=null; const open=()=>db?Promise.resolve(db):new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('IndexedDB indisponible')); const r=indexedDB.open('YassirFleetKV',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>{ db=r.result; res(db); }; r.onerror=()=>rej(r.error); });
-  const tx=(m,fn)=>open().then(d=>new Promise((res,rej)=>{ const t=d.transaction('kv',m), st=t.objectStore('kv'); let out; try{ out=fn(st); }catch(e){ return rej(e); } t.oncomplete=()=>res(out&&out.result!==undefined?out.result:true); t.onerror=t.onabort=()=>rej(t.error||new Error('écriture annulée')); }));
+  const tx=(m,fn)=>open().then(d=>new Promise((res,rej)=>{ const t=d.transaction('kv',m), st=t.objectStore('kv'); let out; try{ out=fn(st); }catch(e){ return rej(e); } t.oncomplete=()=>res(out?out.result:true); t.onerror=t.onabort=()=>rej(t.error||new Error('écriture annulée')); }));
   return { put:(k,v)=>tx('readwrite',st=>st.put(v,k)), del:k=>tx('readwrite',st=>st.delete(k)), get:k=>tx('readonly',st=>st.get(k)),
     load:async()=>{ for(const k of BIGK){ try{ let v=await KVP.get(k); if(v==null){ const o=localStorage.getItem(k); if(o){ v=JSON.parse(o); await KVP.put(k,v); localStorage.removeItem(k); } } if(v!=null) MEMF[k]=v; }catch(e){ console.warn('KV',k,e); } } } }; })();
 const KVREADY=KVP.load();
@@ -6147,7 +6147,8 @@ function ingestAssign(wb,A){ const sn=wb.SheetNames.find(n=>/assign/i.test(n))||
     (fresh[dt]=fresh[dt]||{})[ph]=[nf(key('sent ass','envoyees')),nf(key('dispalyed','displayed','affichees')),nf(key('accepted ass','acceptees')),nf(key('rejected ass','rejetees')),Math.round(act),nf(key('delivered during','livrees (jour)'))];
     A.who[ph]=[S(key('username','livreur')),S(key('city','ville'))]; const f=S(key('feedback')); if(f) FB[ph]={d:dt,t:f.slice(0,100)}; nr++; });
   Object.keys(fresh).forEach(d=>{ A.days[d]=fresh[d]; }); SV(FAK,FB); return {nr,days:Object.keys(fresh).sort()}; }
-function importAccept(files,msg){ const A=LS(ACK,{days:{},who:{}}); let pend=files.length, nd=0, nr=0;
+function importAccept(files,msg){ KVREADY.then(()=>importAccept0(files,msg)); }
+function importAccept0(files,msg){ const A=LS(ACK,{days:{},who:{}}); let pend=files.length, nd=0, nr=0;
   const fin=()=>{ if(--pend>0) return; const ks=Object.keys(A.days).sort(); ks.slice(0,Math.max(0,ks.length-35)).forEach(k=>delete A.days[k]); bigSave(ACK,A).then(ok=>{ if(ok){ render('accept'); msg(nr+' livreur(s) importé(s) sur '+nd+' jour(s).',true); } else msg('Stockage plein : impossible d’enregistrer les assignations.'); }); };
   [...files].forEach(f=>{ const rd=new FileReader(); rd.onerror=()=>fin(); rd.onload=()=>{ try{ const wb=XLSX.read(rd.result,{type:'array',cellDates:true}), r=ingestAssign(wb,A); nr+=r.nr; nd+=r.days.length; }catch(e){ msg('Fichier illisible : '+e.message); } fin(); }; rd.readAsArrayBuffer(f); }); }
 // Lecture robuste de l'onglet Fraude : détecte la ligne d'en-têtes, accepte des noms de colonnes variés et des libellés de risque variés
@@ -6174,7 +6175,8 @@ function parseFraud(rows,dg){ const out=[]; dg=dg||{};
       nf(gk(o,/^score/)),dur==null?null:nf(dur),dist==null?null:Math.round(nf(dist)*100)/100,S(gk(o,/feedback/)).slice(0,120)]); });
   return out; }
 function parseNpc(rows){ const out=[]; rows.forEach(r=>{ const o=nz(r), d=toIso(o['date']), id=S(o['commande']); if(!id||!d) return; out.push([d,hh(o['heure']),id,S(o['ville']),S(o['zone']),S(o['restaurant']).slice(0,50),S(o['livreur']),S(o['type livreur']),normPhone(o['tel. livreur']),S(o['motif annulation']).replace(/,\s*$/,'').slice(0,80),S(o['annule par']).slice(0,40),S(o['feedback']).slice(0,120)]); }); return out; }
-function importFleet(files,msg0){ const A=LS(ACK,{days:{},who:{}}), FR=new Map(LS(FRK,[]).map(r=>[r[2],r])), NP=new Map(LS(NPK,[]).map(r=>[r[2],r])), meta=LS(FMK2,{}); let pend=files.length, na=0,nf2=0,nn=0, dg={}, shNames=[], errs=[];
+function importFleet(files,msg0){ KVREADY.then(()=>importFleet0(files,msg0)); }
+function importFleet0(files,msg0){ const A=LS(ACK,{days:{},who:{}}), FR=new Map(LS(FRK,[]).map(r=>[r[2],r])), NP=new Map(LS(NPK,[]).map(r=>[r[2],r])), meta=LS(FMK2,{}); let pend=files.length, na=0,nf2=0,nn=0, dg={}, shNames=[], errs=[];
   const msg=(t,ok)=>{ meta.rep=t; meta.repOk=!!ok; try{ localStorage.setItem(FMK2,JSON.stringify(meta)); }catch(e){ MEMF[FMK2]=meta; } try{ ['fleet','fraudf','watch','npc','accept'].forEach(render); }catch(e){} try{ msg0&&msg0(t,ok); }catch(e){} };
   const put=(k,v)=>BIGK.includes(k)?bigSave(k,v):Promise.resolve((()=>{ try{ localStorage.setItem(k,JSON.stringify(v)); delete MEMF[k]; return true; }catch(e){ MEMF[k]=v; return false; } })());
   const fin=async()=>{ if(--pend>0) return; const lim=iso(dnOf(TODAY())-120), allFr=[...FR.values()], fr0=allFr.filter(r=>r[0]>=lim), np=[...NP.values()].filter(r=>r[0]>=lim), old=allFr.length-fr0.length, ks=Object.keys(A.days).sort(); ks.slice(0,Math.max(0,ks.length-35)).forEach(k=>delete A.days[k]); meta.t=Date.now();
@@ -6361,7 +6363,8 @@ function mount(){ const nav=$('tabs'), main=document.querySelector('main'); if(!
   const pcx=$('plCash'); if(pcx){ pcx.style.display='none'; const pv=pcx.previousElementSibling; if(pv&&/cash/i.test(pv.textContent)) pv.style.display='none'; } const pp=document.querySelector('#tab-pilot > p'); if(pp) pp.textContent='Vue simple : l’essentiel en un coup d’œil, puis le détail par thème (livraison, livreurs, annulations & argent). Suit la ville choisie dans le Centre d’alertes.';
   document.body.insertAdjacentHTML('beforeend','<datalist id="px-fbl">'+['RAS','Averti','Contacté - va s’améliorer','Fraude confirmée - livreur averti','Pas de fraude','Livreur bloqué','Livreur encadré','Malus mis par CS','Problème app / GPS','Low assignment'].map(x=>'<option value="'+x+'">').join('')+'</datalist>');
   startHelp(); }
-{ const go=()=>KVREADY.then(mount,mount); if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go(); }
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',mount); else mount();
+KVREADY.then(()=>{ try{ ['fleet','fraudf','watch','npc','accept'].forEach(render); }catch(e){} });
 })();
 </script>
 <script>
