@@ -7903,7 +7903,7 @@ function compute(m,regions){
     return {region:c,orders:a.n,succ:a.succ,dt:a.dt,b1:p.n?p.brand:null,b2:a.n?a.brand:null,db:(p.n&&a.n&&p.brand!=null&&a.brand!=null)?r2(a.brand-p.brand):null,r1:p.n?p.retR:null,r2:a.n?a.retR:null}; })
     .sort((x,y)=>(x.db==null?1e9:x.db)-(y.db==null?1e9:y.db)).slice(0,14);
   const regionLabel=set?regions.join(' · '):'Toutes les régions';
-  const W={cityRows:[...st[2].entries()].filter(([c])=>inSet(set,c)).map(([c,a])=>({c,n:a.n,d:a.d,succ:r2(pctOf(a.d,a.n)),drv:a.drv.size,brand:r2(pctOf(a.box,a.d)),ret:a.ret,retR:r2(pctOf(a.ret,a.d))})).sort((x,y)=>y.n-x.n),m,wk,cur:wk[2],prev:wk[1],prev2:wk[0],regions:regions||[],regionLabel,scorecard:sc,tg:targets(),
+  const W={m,wk,cur:wk[2],prev:wk[1],prev2:wk[0],regions:regions||[],regionLabel,scorecard:sc,tg:targets(),
     types:Object.entries(wk[2].r.types).sort((a,b)=>b[1]-a[1]).slice(0,6),
     title:'W'+String(isoWeek(m)).padStart(2,'0')+' | '+(new Date(m*DAY).getUTCDate())+' '+MOIS[new Date(m*DAY).getUTCMonth()]+' — '+(new Date((m+6)*DAY).getUTCDate())+' '+MOIS[new Date((m+6)*DAY).getUTCMonth()]+' '+new Date((m+6)*DAY).getUTCFullYear()};
   W.hm=buildHm(wk[2].r.hm); W.author=Object.assign({name:'Guendouz Sidahmed',role:'City Fleet Supervisor'},LSg('yassirWkAuthorV1',{}));
@@ -8052,157 +8052,176 @@ function render(W){
 // ---------- export PowerPoint ----------
 const P='6322D3', PK='FF2D78', BG='F6F5FB', INK='1D1333', SUB='736C8A', GR='0FA958', RD='D9482B';
 function buildDeck(pres,W){
-  pres.layout='LAYOUT_16x9'; pres.author=(W.author&&W.author.name)||'Yassir'; pres.title='Fleet Performance '+W.title;
-  const c=W.cur.r,p=W.prev.r,q=W.prev2.r,labs=W.wk.map(w=>w.lab),E=W.ext||{},AU=W.author||{},F='Arial',CB='E4DFF3',TOT=14,GN='10B981',LB='data:image/png;base64,'+LOGO_B64;
-  const rg=i=>frS(W.wk[i].a)+' – '+frS(W.wk[i].b), yr=new Date(W.wk[2].b*DAY).getUTCFullYear(), wn=i=>labs[i].slice(1), per=labs[0]+' - '+labs[2];
-  const O=(a,i)=>(a&&a[i])||{}, dl=(a,b,pt)=>(a==null||b==null)?null:pt?r2(a-b):(b?r2((a-b)/Math.abs(b)*100):null);
-  const sg=(d,pt)=>d==null?'—':(d>0?'+':d<0?'−':'')+Math.abs(d).toLocaleString('fr-FR',{maximumFractionDigits:2})+(pt?' pts':' %');
-  const f1=v=>v==null?'—':v.toLocaleString('fr-FR',{minimumFractionDigits:1,maximumFractionDigits:1});
-  const tx=(s,t,x,y,w,h,o)=>s.addText(t,Object.assign({x,y,w,h,fontFace:F,fontSize:9,color:INK,margin:0,isTextBox:true,valign:'middle'},o||{}));
-  const cd=(s,x,y,w,h,col,fl)=>{ s.addShape('roundRect',{x,y,w,h,fill:{color:fl||'FFFFFF'},line:{color:CB,width:0.75},rectRadius:0.08}); if(col) s.addShape('rect',{x:x+0.12,y,w:w-0.24,h:0.045,fill:{color:col},line:{color:col,width:0}}); };
-  const pill=(s,x,y,w,t,col)=>{ s.addShape('roundRect',{x,y,w,h:0.22,fill:{color:col,transparency:85},line:{color:col,width:0.5},rectRadius:0.11}); tx(s,t,x,y,w,0.22,{fontSize:7.5,bold:true,color:col,align:'center'}); };
-  const dp=(s,x,y,w,d,pt,up)=>{ if(d==null) return; const g=d===0?null:(d>0)===!!up; pill(s,x,y,w,sg(d,pt),g==null?SUB:g?GR:RD); };
-  const bar=(s,x,y,w,h,col,pc)=>{ s.addShape('roundRect',{x,y,w,h,fill:{color:'EEEAF7'},line:{color:'EEEAF7',width:0},rectRadius:h/2}); if(pc>0) s.addShape('roundRect',{x,y,w:Math.max(h,w*Math.min(100,pc)/100),h,fill:{color:col},line:{color:col,width:0},rectRadius:h/2}); };
-  let n=0;
-  const head=(t,chip)=>{ const s=pres.addSlide(); n++; s.background={color:'FFFFFF'};
-    s.addShape('rect',{x:0.3,y:0.2,w:0.05,h:0.34,fill:{color:P},line:{color:P,width:0}}); tx(s,t,0.42,0.17,6.5,0.4,{fontSize:17,bold:true});
-    pill(s,0.55+Math.min(6.2,t.length*0.118),0.26,Math.min(3.4,chip.length*0.075+0.35),chip,P);
-    s.addImage({data:LB,x:8.85,y:0.2,w:0.8,h:Math.round(0.8*LR*1000)/1000});
-    s.addShape('rect',{x:0,y:5.32,w:10,h:0.305,fill:{color:'F8F7FC'},line:{color:'F8F7FC',width:0}});
-    tx(s,'Yassir Food Fleet Performance Report ('+per+')   •   Slide '+n+' / '+TOT,0.35,5.35,7,0.25,{fontSize:7,color:SUB});
-    s.addImage({data:LB,x:9.0,y:5.37,w:0.6,h:Math.round(0.6*LR*1000)/1000}); return s; };
+  pres.layout='LAYOUT_16x9'; pres.author='Yassir Express'; pres.title='Fleet Weekly '+W.title;
+  const c=W.cur.r, p=W.prev.r, q=W.prev2.r, labs=W.wk.map(w=>w.lab), FT='Yassir Express • Fleet Management • Confidential';
+  const HL=hl(W), SCI=scoreItems(W);
+  const base=(t,sub)=>{ const s=pres.addSlide(); s.background={color:'FFFFFF'}; s.addShape('rect',{x:0,y:0,w:10,h:0.08,fill:{color:P},line:{color:P,width:0}});
+    s.addText(t,{x:0.4,y:0.2,w:7.6,h:0.45,fontFace:'Arial',fontSize:20,bold:true,color:INK,margin:0,isTextBox:true});
+    s.addText(sub,{x:0.4,y:0.65,w:9.2,h:0.3,fontFace:'Arial',fontSize:10.5,color:SUB,margin:0,isTextBox:true,fit:'shrink'});
+    s.addImage({data:'image/png;base64,'+LOGO_B64,x:8.7,y:0.18,w:0.9,h:Math.round(0.9*LR*1000)/1000});
+    s.addText(FT,{x:0.4,y:5.3,w:8.0,h:0.25,fontFace:'Arial',fontSize:8,color:SUB,margin:0,isTextBox:true}); s.slideNumber={x:8.9,y:5.3,w:0.7,h:0.25,fontFace:'Arial',fontSize:8,color:SUB,align:'right'}; return s; };
+  const tile=(s,x,y,w,h,label,val,l2,dtxt,col,gd,o)=>{ o=o||{}; const wide=!!dtxt&&w>=2.5, lw=o.lw||(w-0.2), vs=String(val), vw=wide?w*0.5:w-0.2, fs=Math.round(Math.max(11,Math.min(19,19*vw/Math.max(1,vs.length*0.145)))*2)/2;
+    s.addShape('rect',{x,y,w,h,fill:{color:BG},line:{color:'E5E7EB',width:0.75}}); s.addShape('rect',{x,y,w,h:0.05,fill:{color:col},line:{color:col,width:0}});
+    s.addText(label,{x:x+0.1,y:y+0.12,w:lw,h:0.32,fontFace:'Arial',fontSize:7.5,bold:true,color:SUB,margin:0,isTextBox:true,valign:'top',fit:'shrink'});
+    s.addText(vs,{x:x+0.1,y:y+0.46,w:vw,h:0.44,fontFace:'Arial',fontSize:fs,bold:true,color:INK,margin:0,isTextBox:true,valign:'middle',fit:'shrink'});
+    let y2=y+0.94; const dc=gd==null?SUB:gd?GR:RD;
+    if(dtxt){ if(wide) s.addText(dtxt,{x:x+w*0.5+0.05,y:y+0.46,w:w*0.5-0.15,h:0.44,fontFace:'Arial',fontSize:10,bold:true,color:dc,align:'right',valign:'middle',margin:0,isTextBox:true,fit:'shrink'});
+      else { s.addText(dtxt,{x:x+0.1,y:y+0.92,w:w-0.2,h:0.22,fontFace:'Arial',fontSize:9,bold:true,color:dc,margin:0,isTextBox:true,valign:'middle'}); y2=y+1.16; } }
+    if(l2) s.addText(l2,{x:x+0.1,y:y2,w:w-0.2,h:Math.max(0.16,y+h-y2-0.06),fontFace:'Arial',fontSize:7.5,color:SUB,margin:0,isTextBox:true,valign:'top',fit:'shrink'}); };
+  const chip=(s,x,y,w,txt,c)=>{ s.addShape('roundRect',{x,y,w,h:0.22,fill:{color:c,transparency:85},line:{color:c,width:0.5},rectRadius:0.05}); s.addText(txt,{x,y,w,h:0.22,fontFace:'Arial',fontSize:7.5,bold:true,color:c,align:'center',valign:'middle',margin:0,isTextBox:true}); };
+  const line=(s,x,y,w,h,title,labels,series,fmt,colors)=>{ s.addText(title,{x,y,w,h:0.28,fontFace:'Arial',fontSize:10.5,bold:true,color:INK,margin:0,isTextBox:true});
+    const ok=series.map(z=>z.v.some(v=>v!=null)); if(!ok.some(Boolean)){ s.addText('Pas de données',{x,y:y+0.5,w,h:0.4,fontFace:'Arial',fontSize:10,color:SUB,margin:0,isTextBox:true}); return; }
+    const pts=labels.map((l,i)=>i).filter(i=>series.every(z=>z.v[i]!=null||!ok[series.indexOf(z)]));
+    s.addChart(pres.charts.LINE,series.filter((z,i)=>ok[i]).map(z=>({name:z.n,labels:pts.map(i=>labels[i]),values:pts.map(i=>z.v[i]==null?0:z.v[i])})),{x,y:y+0.3,w,h:h-0.3,chartColors:colors||[P,PK],lineSize:2.5,lineDataSymbolSize:8,showLegend:series.length>1,legendPos:'b',legendFontSize:9,showValue:true,dataLabelPosition:'t',dataLabelFontSize:9,dataLabelFormatCode:fmt||'0.00',catAxisLabelFontSize:9,valAxisLabelFontSize:8,valAxisLabelColor:SUB,catAxisLabelColor:SUB,valGridLine:{color:'E5E7EB',size:0.5},catGridLine:{style:'none'}}); };
+  const bar=(s,x,y,w,h,title,labels,vals,fmt,col)=>{ s.addText(title,{x,y,w,h:0.28,fontFace:'Arial',fontSize:10.5,bold:true,color:INK,margin:0,isTextBox:true});
+    if(!vals.some(v=>v!=null)){ s.addText('Pas de données',{x,y:y+0.5,w,h:0.4,fontFace:'Arial',fontSize:10,color:SUB,margin:0,isTextBox:true}); return; }
+    s.addChart(pres.charts.BAR,[{name:title,labels,values:vals.map(v=>v==null?0:v)}],{x,y:y+0.3,w,h:h-0.3,barDir:'col',valAxisMinVal:0,chartColors:[col||P],showLegend:false,showValue:true,dataLabelPosition:'outEnd',dataLabelFontSize:9,dataLabelFormatCode:fmt||'#,##0',catAxisLabelFontSize:9,valAxisLabelFontSize:8,valAxisLabelColor:SUB,catAxisLabelColor:SUB,valGridLine:{color:'E5E7EB',size:0.5},catGridLine:{style:'none'}}); };
+  const kt=(s,x,y,w,h,k)=>{ const d=KP.find(z=>z.k===k), dd=delta(k,c[k],p[k],d.pt); tile(s,x,y,w,h,d.l.toUpperCase(),d.f(c[k],c),W.prev.lab+' : '+(p[k]==null?'—':d.f(p[k],p))+'\n'+W.prev2.lab+' : '+(q[k]==null?'—':d.f(q[k],q)),dTxt(dd,d.pt),d.c,good(k,dd)); };
   // 1 couverture
-  let s=pres.addSlide(); n++; s.background={color:'2A1368'};
-  s.addShape('ellipse',{x:6.2,y:2.8,w:5.5,h:5,fill:{color:'D01C7A',transparency:78},line:{color:'D01C7A',width:0,transparency:100}});
-  s.addShape('ellipse',{x:-1.6,y:-2.2,w:5,h:4,fill:{color:'6322D3',transparency:80},line:{color:'6322D3',width:0,transparency:100}});
-  s.addShape('roundRect',{x:0.5,y:0.4,w:1.3,h:0.55,fill:{color:'FFFFFF'},line:{color:'FFFFFF',width:0},rectRadius:0.1}); s.addImage({data:LB,x:0.6,y:0.5,w:1.1,h:Math.round(1.1*LR*1000)/1000});
-  s.addShape('roundRect',{x:6.2,y:0.5,w:3.3,h:0.32,fill:{color:'FFFFFF',transparency:85},line:{color:'FFFFFF',width:0.5,transparency:60},rectRadius:0.16}); tx(s,'RAPPORT HEBDOMADAIRE '+labs[0]+' - '+labs[2],6.2,0.5,3.3,0.32,{fontSize:8.5,bold:true,color:'FFFFFF',align:'center'});
-  s.addShape('rect',{x:0.5,y:2.18,w:0.35,h:0.02,fill:{color:PK},line:{color:PK,width:0}}); tx(s,'YASSIR FOOD  •  OPÉRATIONS & LOGISTIQUE',0.95,2.08,6,0.22,{fontSize:8.5,bold:true,color:'F9A8D4',charSpacing:3});
-  tx(s,'Fleet Performance',0.5,2.4,8,0.7,{fontSize:38,bold:true,color:'FFFFFF'}); tx(s,'Dashboard & Analyse',0.5,3.05,8,0.7,{fontSize:38,bold:true,color:'FBCFE8'});
-  tx(s,'Bilan exécutif complet des indicateurs clés de performance destinés au Top Management : volumétrie des commandes, respect des délais SLA, capacité flotte ('+fN(c.drv)+' livreurs actifs), qualité des livreurs, incidents & malus, bonus, onboarding et contrôle des retours.',0.5,3.8,6.4,0.85,{fontSize:10.5,color:'E5DEFF',valign:'top'});
-  s.addShape('line',{x:0.5,y:4.85,w:9,h:0,line:{color:'FFFFFF',width:0.5,transparency:80}});
-  const ini=(AU.name||'MG').split(/\s+/).map(x=>x[0]).slice(0,2).join('').toUpperCase();
-  s.addShape('roundRect',{x:0.5,y:4.98,w:0.46,h:0.46,fill:{color:PK},line:{color:PK,width:0},rectRadius:0.1}); tx(s,ini,0.5,4.98,0.46,0.46,{fontSize:11,bold:true,color:'FFFFFF',align:'center'});
-  tx(s,'FAIT PAR',1.08,4.97,3,0.16,{fontSize:6.5,bold:true,color:'C4B5FD',charSpacing:2}); tx(s,[{text:AU.name||'',options:{bold:true}},{text:' : '+(AU.role||'Fleet Manager')}],1.08,5.14,4.5,0.26,{fontSize:10,color:'FFFFFF'});
-  tx(s,"PÉRIODE D'ANALYSE",6.2,4.97,3.3,0.16,{fontSize:6.5,bold:true,color:'C4B5FD',charSpacing:2,align:'right'}); tx(s,'Semaines '+wn(0)+' à '+wn(2)+' • '+yr+' ('+frS(W.wk[2].a)+' – '+frD(W.wk[2].b)+')',4.6,5.14,4.9,0.26,{fontSize:10,bold:true,color:'FFFFFF',align:'right'});
-  // 2 executive global
-  s=head('Executive Overview (Global)',labs[0]+' – '+labs[2]);
-  W.wk.forEach((w,i)=>{ const r=w.r,x=0.35+i*3.2,cu=i===2; cd(s,x,0.85,3.05,1.45,cu?PK:P);
-    tx(s,[{text:'SEMAINE '+wn(i)+' ',options:{bold:true}},{text:'('+rg(i)+')',options:{color:SUB}}],x+0.12,0.95,2.2,0.22,{fontSize:8}); if(cu) pill(s,x+2.1,0.95,0.8,'Actuelle',PK);
-    tx(s,fN(r.n),x+0.12,1.2,1.5,0.4,{fontSize:20,bold:true}); tx(s,'Commandes Totales',x+0.12,1.58,1.5,0.18,{fontSize:7,color:SUB});
-    tx(s,fN(r.d),x+1.4,1.2,1.5,0.4,{fontSize:17,bold:true,color:GN,align:'right'}); tx(s,'Livrées',x+1.4,1.58,1.5,0.18,{fontSize:7,color:SUB,align:'right'});
-    bar(s,x+0.12,1.84,2.81,0.08,cu?PK:P,r.succ); tx(s,'Succès : '+fP(r.succ),x+0.12,2.0,1.5,0.2,{fontSize:8.5,bold:true,color:PK}); tx(s,'Annulées '+fN(r.canc),x+1.4,2.0,1.5,0.2,{fontSize:7.5,color:SUB,align:'right'}); });
-  cd(s,0.35,2.42,9.3,2.8); tx(s,'Volume Trends (Orders vs Delivered) & Success Rate (%)',0.5,2.5,5,0.25,{fontSize:10,bold:true});
-  tx(s,'WoW ('+labs[1]+' → '+labs[2]+') : Cmd '+sg(dl(c.n,p.n))+' • Livrées '+sg(dl(c.d,p.d))+' • Succès '+sg(dl(c.succ,p.succ,1),1),4.6,2.5,4.95,0.25,{fontSize:7.5,color:SUB,align:'right'});
-  const mx=Math.ceil(Math.max(...W.wk.map(w=>w.r.n))/5000)*5000;
-  s.addChart([{type:pres.charts.BAR,data:[{name:'Total Orders',labels:labs,values:W.wk.map(w=>w.r.n)},{name:'Delivered',labels:labs,values:W.wk.map(w=>w.r.d)}],options:{chartColors:[P,GN],barGrouping:'clustered',barGapWidthPct:60}},
-    {type:pres.charts.LINE,data:[{name:'Success Rate (%)',labels:labs,values:W.wk.map(w=>w.r.succ)}],options:{chartColors:[PK],secondaryValAxis:true,secondaryCatAxis:true,lineSize:2,lineDataSymbolSize:8}}],
-    {x:0.45,y:2.8,w:9.1,h:2.4,showLegend:true,legendPos:'t',legendFontSize:8,valAxes:[{showValAxisTitle:false,valAxisLabelFontSize:8,valAxisMinVal:0,valAxisMaxVal:mx},{showValAxisTitle:false,valAxisLabelFontSize:8,valAxisMinVal:0,valAxisMaxVal:100,valGridLine:{style:'none'}}],catAxes:[{catAxisLabelFontSize:9},{catAxisHidden:true}]});
-  // 3 par ville
-  s=head('Executive Overview (By City) — '+labs[2],labs[2]+' • '+fN(c.drv)+' Livreurs Actifs');
-  const CR=W.cityRows||[], top=CR.slice(0,10), t5=CR.slice(0,5).reduce((a,x)=>a+x.n,0), oth=c.n-t5;
-  cd(s,0.35,0.85,9.3,3.55); tx(s,'Performance par Wilaya / Région ('+labs[2]+' • Top 5 = '+fN(t5)+' cmd / '+fP(pctOf(t5,c.n))+' • Autres villes = '+fN(oth)+' cmd / '+fP(pctOf(oth,c.n))+')',0.5,0.9,6.2,0.25,{fontSize:8,bold:true});
-  tx(s,'Total '+labs[2]+' : '+fN(c.n)+' cmd • '+fN(c.d)+' livrées ('+fP(c.succ)+')',6.6,0.9,2.95,0.25,{fontSize:7.5,bold:true,color:P,align:'right'});
-  const H=(t,l)=>({text:t,options:{bold:true,color:SUB,fontSize:7,fill:{color:'F4F2FA'},align:l?'left':'right'}});
-  const rows=[[H('VILLE / RÉGION',1),H('TOTAL'),H('LIVRÉES'),H('SUCCÈS'),H('LIVREURS'),H('BRANDING'),H('RETOURS')]];
-  top.forEach(x=>{ const k=x.succ>=80?['E6F8EF','0B8A4F']:x.succ>=75?['FEF3DC','B7791F']:['FDE8E8','C53030']; rows.push([{text:x.c,options:{align:'left'}},{text:fN(x.n)},{text:fN(x.d)},{text:fP(x.succ,1),options:{bold:true,color:k[1],fill:{color:k[0]}}},{text:fN(x.drv)},{text:fP(x.brand,1)},{text:fP(x.retR)}]); });
-  s.addTable(rows,{x:0.4,y:1.2,w:9.2,colW:[2.6,1.1,1.1,1.1,1.1,1.1,1.1],rowH:0.27,fontFace:F,fontSize:8,color:INK,align:'right',valign:'middle',border:{type:'solid',pt:0.5,color:'EEEAF7'}});
-  [['Livrées',fN(c.d)],['Annulées',fN(c.canc)],['Retours',fN(c.ret)+' ('+fP(c.retR)+')'],['Livreurs actifs',fN(c.drv)]].forEach((k,i)=>{ const x=0.35+i*2.35; cd(s,x,4.55,2.2,0.6); tx(s,k[0],x+0.12,4.55,1.1,0.6,{fontSize:8,bold:true}); tx(s,k[1],x+0.9,4.55,1.2,0.6,{fontSize:9,bold:true,color:P,align:'right'}); });
-  // 4 ops & SLA
-  s=head('Operations & SLA',labs[0]+' – '+labs[2]); const ndt=x=>x.inT?Math.round(x.in45/(x.inT/100)):null;
-  [[0.35,'DELIVERY TIME (DT) MOYEN',PK,r=>f1(r.dt)+'m',dl(c.dt,p.dt),0,0],[5.1,'COMMANDES IN TIME (< 45 MIN)',P,r=>fP(r.inT),dl(c.inT,p.inT,1),1,1]].forEach(k=>{ cd(s,k[0],0.85,4.55,1.7,k[2]); tx(s,k[1],k[0]+0.12,0.97,3,0.22,{fontSize:8,bold:true,color:SUB}); dp(s,k[0]+3.45,0.97,1,k[4],k[5],k[6]);
-    W.wk.forEach((w,i)=>{ const x=k[0]+0.12+i*1.45,cu=i===2; s.addShape('roundRect',{x,y:1.28,w:1.35,h:0.75,fill:{color:cu?'F1ECFD':'F6F5FB'},line:{color:cu?k[2]:'F6F5FB',width:0.75},rectRadius:0.07}); tx(s,k[3](w.r),x,1.33,1.35,0.4,{fontSize:15,bold:true,align:'center',color:cu?k[2]:INK}); tx(s,labs[i],x,1.73,1.35,0.22,{fontSize:8,bold:true,align:'center'}); });
-    tx(s,k[5]?'Base '+labs[2]+' : '+fN(c.in45)+' / '+fN(ndt(c))+' livrées avec DT':'Moyenne des livraisons avec DT valide',k[0]+0.12,2.12,4.3,0.3,{fontSize:7.5,color:SUB}); });
-  cd(s,0.35,2.65,9.3,2.6); tx(s,'SLA Performance Trends (Avg DT min vs SLA < 45 min %)',0.5,2.72,6,0.25,{fontSize:10,bold:true}); tx(s,'Base '+labs[2]+' : '+fN(c.d)+' livrées',6,2.72,3.55,0.25,{fontSize:7.5,color:SUB,align:'right'});
-  s.addChart(pres.charts.BAR,[{name:'Avg DT (min)',labels:labs,values:W.wk.map(w=>w.r.dt||0)},{name:'SLA <45min (%)',labels:labs,values:W.wk.map(w=>w.r.inT||0)}],{x:0.45,y:3.0,w:9.1,h:2.2,barDir:'col',barGrouping:'clustered',barGapWidthPct:60,chartColors:['FF6F8A',GN],showLegend:true,legendPos:'t',legendFontSize:8,showValue:true,dataLabelFontSize:8,dataLabelFormatCode:'0.0',valAxisMinVal:0,valAxisLabelFontSize:8,catAxisLabelFontSize:9});
-  // 5 capacité flotte
-  s=head('Capacité Flotte & Pics d\'Activité',labs[0]+' – '+labs[2]+' • '+fN(c.drv)+' Livreurs Actifs');
-  cd(s,0.35,0.85,9.3,0.95,P,'F6F2FF'); s.addShape('roundRect',{x:0.5,y:1.0,w:0.65,h:0.65,fill:{color:P},line:{color:P,width:0},rectRadius:0.1}); tx(s,'FLOTTE\n'+labs[2],0.5,1.0,0.65,0.65,{fontSize:8,bold:true,color:'FFFFFF',align:'center'});
-  tx(s,fN(c.drv),1.25,1.0,1.1,0.45,{fontSize:24,bold:true,color:P}); tx(s,'Livreurs Actifs Uniques ('+labs[2]+')',2.35,1.0,2.6,0.45,{fontSize:10,bold:true}); tx(s,'Dédupliqués (≥ 1 livr.) • '+fN(c.d)+' livrées • '+f1(c.per)+' livr. / livreur',1.25,1.45,3.8,0.25,{fontSize:7.5,color:SUB});
-  [['Freelance',c.free],['Freelance Box',c.box],['Prestataire',c.pres],['Autres',Math.max(0,c.d-c.free-c.box-c.pres)]].forEach((k,i)=>{ const x=5.3+i*1.08; s.addShape('roundRect',{x,y:0.97,w:1.0,h:0.72,fill:{color:'FFFFFF'},line:{color:CB,width:0.75},rectRadius:0.07}); tx(s,k[0],x,0.99,1,0.2,{fontSize:7,bold:true,color:P,align:'center'}); tx(s,fP(pctOf(k[1],c.d),1),x,1.2,1,0.25,{fontSize:11,bold:true,align:'center'}); tx(s,fN(k[1])+' livr.',x,1.46,1,0.2,{fontSize:7,color:SUB,align:'center'}); });
-  W.wk.forEach((w,i)=>{ const r=w.r,x=0.35+i*3.2,cu=i===2; cd(s,x,1.92,3.05,1.0,cu?PK:P); tx(s,'SEMAINE '+wn(i),x+0.12,2.0,1.5,0.22,{fontSize:8.5,bold:true}); tx(s,rg(i),x+1.5,2.0,1.45,0.22,{fontSize:7.5,color:SUB,align:'right'});
-    [['ACTIFS',fN(r.drv),P,'F1ECFD'],['NOUVEAUX',fN(r.newD),PK,'FDECF2'],['PERDUS',fN(r.lost),'D9822B','FFF4E6']].forEach((k,j)=>{ const xx=x+0.12+j*0.95; s.addShape('roundRect',{x:xx,y:2.28,w:0.88,h:0.56,fill:{color:k[3]},line:{color:k[3],width:0},rectRadius:0.07}); tx(s,k[0],xx,2.3,0.88,0.18,{fontSize:6.5,bold:true,color:k[2],align:'center'}); tx(s,k[1],xx,2.48,0.88,0.32,{fontSize:13,bold:true,align:'center'}); }); });
-  cd(s,0.35,3.02,9.3,2.22); tx(s,'Livreurs actifs vs nouveaux livreurs ('+labs[0]+' – '+labs[2]+')',0.5,3.08,5,0.25,{fontSize:10,bold:true}); tx(s,'Top 3 actifs '+labs[2]+' : '+CR.slice().sort((a,b)=>b.drv-a.drv).slice(0,3).map(x=>x.c+' ('+fN(x.drv)+')').join(' • '),4.5,3.08,5.05,0.25,{fontSize:7.5,color:SUB,align:'right'});
-  s.addChart(pres.charts.BAR,[{name:'Livreurs actifs',labels:labs,values:W.wk.map(w=>w.r.drv)},{name:'Nouveaux livreurs',labels:labs,values:W.wk.map(w=>w.r.newD)}],{x:0.45,y:3.35,w:9.1,h:1.85,barDir:'col',barGrouping:'clustered',barGapWidthPct:60,chartColors:[P,PK],showLegend:true,legendPos:'t',legendFontSize:8,showValue:true,dataLabelFontSize:8,valAxisMinVal:0,valAxisLabelFontSize:8,catAxisLabelFontSize:9});
-  // 6 driver quality
-  s=head('Driver Quality',labs[0]+' – '+labs[2]);
-  [['UNASSIGNED / NON PRIS','npc',0,'FDE8E8'],['UNAVAILABLE (PÉNURIE)','nda',0,'FEF3DC'],['RETURNS','ret',0,'E3EEFF']].forEach((k,i)=>{ const x=0.35+i*3.2; cd(s,x,0.85,3.05,1.55); dp(s,x+1.95,0.95,1,dl(c[k[1]],p[k[1]]),0,0); tx(s,k[0],x+0.12,1.2,2.8,0.22,{fontSize:8.5,bold:true,color:SUB,align:'center'});
-    s.addShape('roundRect',{x:x+0.12,y:1.5,w:2.81,h:0.75,fill:{color:'F6F5FB'},line:{color:'F6F5FB',width:0},rectRadius:0.07}); W.wk.forEach((w,j)=>{ const xx=x+0.12+j*0.94; tx(s,fN(w.r[k[1]]),xx,1.55,0.94,0.4,{fontSize:15,bold:true,align:'center',color:j===2?(i===2?P:PK):INK}); tx(s,labs[j],xx,1.95,0.94,0.22,{fontSize:7.5,bold:true,align:'center'}); }); });
-  const A=W.wk.map(w=>w.r); cd(s,0.35,2.52,4.55,2.7); tx(s,'ACCEPTANCE & REJECTION RATES (ALL CITIES)',0.5,2.6,3.2,0.25,{fontSize:8.5,bold:true,color:SUB}); dp(s,3.5,2.6,1.3,dl(c.acc,p.acc,1),1,1);
-  A.forEach((r,i)=>{ const y=3.0+i*0.55; tx(s,labs[i]+' Acceptance',0.5,y,2,0.2,{fontSize:8.5,bold:true}); tx(s,r.acc==null?'n/d':fP(r.acc)+'  (Rej: '+fP(r.rej)+')',2.3,y,2.45,0.2,{fontSize:8.5,color:i===2?P:INK,align:'right'}); bar(s,0.5,y+0.24,4.25,0.1,i===2?P:'94A3B8',r.acc||0); });
-  tx(s,'Suivi des commandes non prises en charge ('+fN(c.npc)+') et de la pénurie ('+fN(c.nda)+') en '+labs[2]+'.',0.5,4.7,4.25,0.4,{fontSize:7.5,color:SUB,valign:'top'});
-  cd(s,5.1,2.52,4.55,2.7); tx(s,'NOUVEAUX BLOCAGES (DRIVER BLOCKS)',5.25,2.6,3,0.25,{fontSize:8.5,bold:true,color:SUB}); dp(s,8.35,2.6,1.15,dl(c.blocks,p.blocks),0,0);
-  A.forEach((r,i)=>{ const x=5.2+i*1.45; tx(s,r.blocks==null?'—':fN(r.blocks),x,3.3,1.25,0.6,{fontSize:26,bold:true,align:'center',color:i===2?PK:INK}); tx(s,labs[i],x,3.9,1.25,0.22,{fontSize:8.5,bold:true,align:'center'}); });
-  s.addShape('roundRect',{x:5.25,y:4.65,w:4.25,h:0.4,fill:{color:'FDE8EE'},line:{color:'FDE8EE',width:0},rectRadius:0.08}); tx(s,'Processus progressif : Avertissement → Blocage 3j → Blocage 5j → Banni',5.25,4.65,4.25,0.4,{fontSize:7.5,bold:true,color:RD,align:'center'});
-  // 7 incidents & CSAT
-  s=head('Incidents & CSAT',labs[0]+' – '+labs[2]); const CS=E.csat||[];
-  cd(s,0.35,0.85,3.0,4.4,P); tx(s,'CUSTOMER SATISFACTION ('+labs[2]+')',0.45,1.0,2.8,0.25,{fontSize:8.5,bold:true,color:P,align:'center'}); tx(s,O(CS,2).pct==null?'—':fP(O(CS,2).pct,1),0.45,1.45,2.8,0.9,{fontSize:34,bold:true,align:'center'}); tx(s,'★★★★★',0.45,2.35,2.8,0.35,{fontSize:18,color:'F5B301',align:'center'}); tx(s,'Taux de notes ≥ 4★ (Livreurs)',0.45,2.72,2.8,0.22,{fontSize:8,color:SUB,align:'center'});
-  s.addShape('roundRect',{x:0.5,y:3.7,w:2.7,h:1.4,fill:{color:'FFFFFF'},line:{color:CB,width:0.75},rectRadius:0.08}); [0,1,2].forEach(i=>{ const y=3.8+i*0.43; tx(s,labs[i]+' Rating',0.65,y,1.5,0.35,{fontSize:9,bold:true,color:i===2?PK:SUB}); tx(s,(O(CS,i).avg==null?'—':O(CS,i).avg.toLocaleString('fr-FR',{minimumFractionDigits:2}))+' ★',2.0,y,1.05,0.35,{fontSize:10,bold:true,color:i===2?PK:INK,align:'right'}); });
-  cd(s,3.5,0.85,6.15,1.75); tx(s,'Évolution des annulations ('+labs[0]+' – '+labs[2]+')',3.65,0.95,4,0.25,{fontSize:10,bold:true}); dp(s,8.3,0.95,1.2,dl(c.canc,p.canc),0,0);
-  W.wk.forEach((w,i)=>{ const x=3.65+i*1.95; s.addShape('roundRect',{x,y:1.3,w:1.85,h:1.15,fill:{color:i===2?'FDECF2':'F6F5FB'},line:{color:i===2?PK:'F6F5FB',width:0.75},rectRadius:0.07}); tx(s,'SEMAINE '+wn(i),x+0.1,1.35,1.6,0.2,{fontSize:7.5,bold:true,color:SUB}); tx(s,fN(w.r.canc),x+0.1,1.58,1.65,0.4,{fontSize:17,bold:true,color:i===2?PK:INK}); tx(s,'Taux : '+fP(w.r.cancR)+' des commandes',x+0.1,2.0,1.7,0.2,{fontSize:7.5,color:GR,bold:true}); tx(s,'Admin '+fN(w.r.adm)+' • Client '+fN(w.r.cli)+' • Resto '+fN(w.r.rst),x+0.1,2.2,1.7,0.2,{fontSize:6.5,color:SUB}); });
-  cd(s,3.5,2.72,6.15,2.53); tx(s,'Synthèse Annulations & Incidents ('+labs[2]+')',3.65,2.8,4.2,0.25,{fontSize:10,bold:true}); const IN=O(E.inc,2);
-  [['Annulations Admin',fN(c.adm),fP(c.admP,1)+' des annulations',P,'F6F5FB'],['Annulations Client',fN(c.cli),fP(c.cliP,1)+' des annulations',PK,'FDECF2'],['Annulations Restaurant',fN(c.rst),fP(c.rstP,1)+' des annulations','D9822B','FFF4E6'],['Non prise en charge / Pénurie',fN(c.npc)+' / '+fN(c.nda),'Admin : '+fP(c.npcAdm,1)+' / '+fP(c.ndaAdm,1),RD,'FDE8E8']].forEach((k,i)=>{ const x=3.65+(i%2)*3.05,y=3.2+Math.floor(i/2)*1.0; s.addShape('roundRect',{x,y,w:2.95,h:0.88,fill:{color:k[4]},line:{color:k[4],width:0},rectRadius:0.08}); tx(s,k[0],x+0.12,y+0.06,2.7,0.22,{fontSize:8.5,bold:true}); tx(s,k[1],x+0.12,y+0.3,1.5,0.35,{fontSize:15,bold:true,color:k[3]}); tx(s,k[2],x+0.12,y+0.64,2.7,0.2,{fontSize:7,color:SUB}); });
-  // 8 rewards
-  s=head('Rewards, Challenges & Bonus Intempéries',labs[0]+' – '+labs[2]);
-  W.wk.forEach((w,i)=>{ const x=0.35+i*3.2; cd(s,x,0.85,3.05,0.95,i===2?PK:P); tx(s,'BONUS WEEK-END '+labs[i],x+0.12,0.95,2.8,0.22,{fontSize:8,bold:true,color:SUB}); tx(s,'—',x+0.12,1.2,2.8,0.4,{fontSize:20,bold:true,color:P}); tx(s,'Données bonus non incluses dans le fichier',x+0.12,1.58,2.8,0.18,{fontSize:7,color:SUB}); });
-  cd(s,0.35,1.92,4.55,3.3); tx(s,'🏆 TOP PERFORMERS ('+labs[2]+')',0.5,2.0,3.2,0.25,{fontSize:10,bold:true}); tx(s,'Livraisons de la semaine',3.2,2.0,1.6,0.25,{fontSize:7.5,color:P,bold:true,align:'right'});
-  const TP=[...c.cnt.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3); TP.forEach((k,i)=>{ const y=2.4+i*0.8; s.addShape('roundRect',{x:0.5,y,w:4.25,h:0.68,fill:{color:i===0?'F1ECFD':'FFFFFF'},line:{color:CB,width:0.75},rectRadius:0.08}); s.addShape('ellipse',{x:0.62,y:y+0.16,w:0.36,h:0.36,fill:{color:[P,PK,'1D1333'][i]},line:{color:'FFFFFF',width:0}}); tx(s,String(i+1),0.62,y+0.16,0.36,0.36,{fontSize:10,bold:true,color:'FFFFFF',align:'center'}); tx(s,k[0],1.1,y+0.08,2.4,0.5,{fontSize:9.5,bold:true}); tx(s,fN(k[1])+' livr.',3.5,y+0.08,1.15,0.5,{fontSize:9.5,bold:true,color:P,align:'right'}); });
-  cd(s,5.1,1.92,4.55,3.3); tx(s,'Points d\'attention opérationnels',5.25,2.0,4.2,0.25,{fontSize:10,bold:true});
-  [['1. Non prise en charge par le livreur',fP(c.npcR*1,2),'Action prioritaire : relancer les livreurs inactifs',RD,'FDECF2'],['2. Pas de livreur disponible',fP(c.ndaR,3),'Action prioritaire : renforcer les créneaux de pointe',P,'F1ECFD'],['3. Retours livreurs',fP(c.retR,2),'Action prioritaire : auditer les dossiers à risque','D9822B','FFF4E6']].forEach((k,i)=>{ const y=2.4+i*0.93; s.addShape('roundRect',{x:5.25,y,w:4.25,h:0.82,fill:{color:k[4]},line:{color:k[4],width:0},rectRadius:0.08}); tx(s,k[0],5.4,y+0.08,2.9,0.3,{fontSize:9.5,bold:true}); tx(s,k[1],8.2,y+0.08,1.2,0.3,{fontSize:12,bold:true,color:k[3],align:'right'}); tx(s,k[2],5.4,y+0.44,4,0.3,{fontSize:8,color:SUB}); });
-  // 9 branding
-  s=head('Branding & Contrôle',labs[0]+' – '+labs[2]+' • '+fN(c.drv)+' Livreurs Actifs');
-  W.wk.forEach((w,i)=>{ const x=0.35+i*3.2,cu=i===2; cd(s,x,0.85,3.05,0.95,cu?P:null,cu?'F6F2FF':'FFFFFF'); tx(s,'SEMAINE '+wn(i),x+0.12,0.95,1.8,0.22,{fontSize:8.5,bold:true,color:SUB}); if(cu) dp(s,x+2.0,0.95,0.95,dl(c.brand,p.brand,1),1,1);
-    tx(s,fN(w.r.box),x+0.12,1.2,1.4,0.4,{fontSize:18,bold:true}); tx(s,'BRANDED DELIVERIES',x+0.12,1.58,1.5,0.18,{fontSize:6.5,color:SUB}); tx(s,fP(w.r.brand),x+1.4,1.2,1.5,0.4,{fontSize:18,bold:true,color:P,align:'right'}); tx(s,'TAUX DE BRANDING',x+1.4,1.58,1.5,0.18,{fontSize:6.5,color:SUB,align:'right'}); });
-  cd(s,0.35,1.92,4.1,3.3); tx(s,'Répartition des livraisons ('+labs[2]+')',0.5,2.0,3.8,0.25,{fontSize:10,bold:true}); tx(s,fN(c.box)+' brandées / '+fN(c.d-c.box)+' non brandées',0.5,2.25,3.8,0.2,{fontSize:7.5,color:P});
-  s.addChart(pres.charts.DOUGHNUT,[{name:'Branding',labels:['Brandé','Non brandé'],values:[c.box,Math.max(0,c.d-c.box)]}],{x:0.5,y:2.5,w:3.8,h:2.6,holeSize:60,chartColors:[P,'E5E7EB'],showLegend:true,legendPos:'b',legendFontSize:8,showPercent:true,showValue:false,dataLabelColor:'FFFFFF',dataLabelFontSize:9});
-  cd(s,4.6,1.92,5.05,3.3); tx(s,'Évolution Pénétration Branding (%)',4.75,2.0,3,0.25,{fontSize:10,bold:true}); tx(s,'Top '+labs[2]+' : '+CR.filter(x=>x.d>=30).sort((a,b)=>b.brand-a.brand).slice(0,4).map(x=>x.c+' '+f1(x.brand)+'%').join(' • '),4.75,2.25,4.8,0.2,{fontSize:7,color:SUB});
-  s.addChart(pres.charts.LINE,[{name:'Taux de branding (%)',labels:labs,values:W.wk.map(w=>w.r.brand||0)}],{x:4.7,y:2.5,w:4.85,h:2.65,chartColors:[P],lineSize:2.5,lineDataSymbolSize:9,showLegend:false,showValue:true,dataLabelPosition:'t',dataLabelFontSize:9,dataLabelFormatCode:'0.00',valAxisLabelFontSize:8,catAxisLabelFontSize:9});
-  // 10 onboarding & referral
-  s=head('Onboarding & Referral','Acquisition Flotte • '+labs[2]); const OB=E.onb||[],o2=O(OB,2);
-  cd(s,0.35,0.85,4.55,4.4,P); tx(s,'Onboarding KPI ('+labs[2]+')',0.5,0.97,3,0.3,{fontSize:12,bold:true}); pill(s,3.3,1.0,1.5,frS(W.wk[2].a)+' – '+frS(W.wk[2].b),P);
-  [[fN(o2.tot),'NOUVEAUX ACTIVÉS','2563EB'],[fN(o2.act),'LIVREURS ACTIFS',INK],[fP(pctOf(o2.tot,o2.act),1),'PART DES NOUVEAUX',GN]].forEach((k,i)=>{ const x=0.5+i*1.45; tx(s,k[0],x,1.7,1.4,0.6,{fontSize:22,bold:true,color:k[2],align:'center'}); tx(s,k[1],x,2.3,1.4,0.22,{fontSize:7,bold:true,color:k[2],align:'center'}); });
-  s.addShape('roundRect',{x:0.5,y:2.85,w:4.25,h:0.8,fill:{color:'F6F5FB'},line:{color:'F6F5FB',width:0},rectRadius:0.08}); [['Prestataires',o2.pres,P],['Freelances',(o2.free||0)+(o2.box||0),PK],['Autres',o2.oth,GN]].forEach((k,i)=>{ const x=0.5+i*1.42; tx(s,k[0],x,2.9,1.4,0.22,{fontSize:8,color:SUB,align:'center'}); tx(s,fN(k[1])+' ('+fP(pctOf(k[1],o2.tot),1)+')',x,3.15,1.4,0.4,{fontSize:11,bold:true,color:k[2],align:'center'}); });
-  tx(s,'NOUVEAUX LIVREURS (1re LIVRAISON)',0.5,3.8,4.2,0.2,{fontSize:8,bold:true,color:GN,align:'center'}); OB.forEach((o,i)=>{ const x=0.5+i*1.42,cu=i===2; s.addShape('roundRect',{x,y:4.05,w:1.35,h:0.65,fill:{color:'FFFFFF'},line:{color:cu?PK:CB,width:cu?1.25:0.75},rectRadius:0.07}); tx(s,labs[i],x,4.08,1.35,0.2,{fontSize:7.5,bold:true,color:cu?PK:SUB,align:'center'}); tx(s,fN(o.tot)+' / '+fN(o.act),x,4.28,1.35,0.25,{fontSize:11,bold:true,align:'center'}); tx(s,fP(pctOf(o.tot,o.act),1),x,4.5,1.35,0.18,{fontSize:7,color:GN,align:'center'}); });
-  tx(s,'Cumul '+labs[0]+' – '+labs[2]+' : '+fN(OB.reduce((a,o)=>a+(o.tot||0),0))+' nouveaux livreurs',0.5,4.82,4.25,0.3,{fontSize:8,bold:true,color:P,align:'center'});
-  cd(s,5.1,0.85,4.55,4.4,PK); tx(s,'Referral Program',5.25,0.97,3,0.3,{fontSize:12,bold:true}); [['—','SENDERS (PARRAINS)',P],['—','RECEIVERS (FILLEULS)',PK],['—','COMPLETION RATE',GN]].forEach((k,i)=>{ const x=5.2+i*1.45; tx(s,k[0],x,1.9,1.4,0.6,{fontSize:26,bold:true,color:k[2],align:'center'}); tx(s,k[1],x,2.5,1.4,0.22,{fontSize:7,bold:true,color:SUB,align:'center'}); });
-  s.addShape('roundRect',{x:5.25,y:4.1,w:4.25,h:0.9,fill:{color:'F1ECFD'},line:{color:'F1ECFD',width:0},rectRadius:0.08}); tx(s,'Données de parrainage non incluses dans le fichier de commandes (à renseigner manuellement)',5.35,4.1,4.05,0.9,{fontSize:8,color:P,align:'center'});
-  // 11 fraude
-  s=head('Fraude & Maîtrise du Risque','Contrôle LMD • '+labs[0]+' – '+labs[2]); const FR=E.fr, FL=O(E.fl,2);
-  cd(s,0.35,0.85,9.3,1.05,P,'F8F5FF'); tx(s,'FRAUD DETECTION & DATA INTEGRITY FILTERS (ACTIVE)',0.5,0.92,5,0.22,{fontSize:8.5,bold:true,color:P}); const hi=O(FR,2).h,me=O(FR,2).m;
-  if(FR) pill(s,6.2,0.93,3.3,fP(pctOf(c.n-hi-me,c.n))+' des commandes '+labs[2]+' en Risque Faible',GN);
-  [['Concentration','≥ 80 % sur un même restaurant : '+fN(FL.concD)+' livreurs • '+fN(FL.conc)+' cmd'],['Distance quasi nulle','Livraisons ≤ 0,5 km : '+fN(FL.low)+' • Remises ≥ 50 % : '+fN(FL.disc)],['Client multiple','≥ 3 cmd/jour même client : '+fN(FL.multC)+' clients • '+fN(FL.mult)+' cmd']].forEach((k,i)=>{ const x=0.5+i*3.05; s.addShape('roundRect',{x,y:1.2,w:2.9,h:0.6,fill:{color:'FFFFFF'},line:{color:CB,width:0.75},rectRadius:0.07}); tx(s,k[0],x+0.1,1.23,2.7,0.2,{fontSize:8,bold:true,color:SUB}); tx(s,k[1],x+0.1,1.43,2.7,0.35,{fontSize:7.5,bold:true,valign:'top'}); });
-  [['FRAUD HIGH ('+labs[0]+' – '+labs[2]+')','h',RD,'FDECF2',2.02],['FRAUD MEDIUM ('+labs[0]+' – '+labs[2]+')','m','D9822B','FFF4E6',3.65]].forEach(k=>{ cd(s,0.35,k[4],4.1,1.53,null,k[3]); tx(s,k[0],0.5,k[4]+0.08,3,0.22,{fontSize:8.5,bold:true,color:k[2]}); if(FR) dp(s,3.2,k[4]+0.08,1.1,dl(FR[2][k[1]],FR[1][k[1]]),0,0);
-    [0,1,2].forEach(i=>{ const x=0.5+i*1.3; s.addShape('roundRect',{x,y:k[4]+0.4,w:1.2,h:0.75,fill:{color:'FFFFFF'},line:{color:i===2?k[2]:CB,width:i===2?1.25:0.75},rectRadius:0.07}); tx(s,FR?fN(FR[i][k[1]]):'—',x,k[4]+0.44,1.2,0.4,{fontSize:17,bold:true,align:'center'}); tx(s,labs[i],x,k[4]+0.84,1.2,0.2,{fontSize:7.5,bold:true,align:'center'}); }); });
-  cd(s,4.6,2.02,5.05,3.16); tx(s,'Répartition Risque & Statuts ('+labs[2]+' — '+fN(c.n)+' cmd)',4.75,2.1,4.8,0.25,{fontSize:9.5,bold:true});
-  [['Low Risk (Commandes saines)',c.n-hi-me,GN],['Medium Risk (Surveillance LMD)',me,'F5A524'],['High Risk (Investigation prioritaire)',hi,PK]].forEach((k,i)=>{ const y=2.5+i*0.5; tx(s,k[0],4.75,y,3.3,0.2,{fontSize:8,bold:true,color:k[2]}); tx(s,FR?fN(k[1])+' ('+fP(pctOf(k[1],c.n))+')':'—',7.6,y,1.9,0.2,{fontSize:8,bold:true,color:k[2],align:'right'}); bar(s,4.75,y+0.22,4.75,0.1,k[2],FR?pctOf(k[1],c.n):0); });
-  tx(s,'RÉPARTITION PAR STATUT DE COMMANDE ('+labs[2]+')',4.75,4.05,4.8,0.2,{fontSize:7.5,bold:true,color:SUB}); [['Livrées',fN(c.d)+' ('+fP(c.succ)+')'],['Annulées Admin',fN(c.adm)+' ('+fP(pctOf(c.adm,c.n))+')'],['Annulées Client',fN(c.cli)+' ('+fP(pctOf(c.cli,c.n))+')'],['Annulées Restaurant',fN(c.rst)+' ('+fP(pctOf(c.rst,c.n))+')']].forEach((k,i)=>{ const x=4.75+(i%2)*2.4,y=4.3+Math.floor(i/2)*0.42; s.addShape('roundRect',{x,y,w:2.3,h:0.36,fill:{color:'F6F5FB'},line:{color:'F6F5FB',width:0},rectRadius:0.06}); tx(s,k[0],x+0.08,y,1.1,0.36,{fontSize:7}); tx(s,k[1],x+0.9,y,1.35,0.36,{fontSize:7.5,bold:true,color:P,align:'right'}); });
-  // 12 retours
-  s=head('Contrôle des Retours & Risques','Audit '+labs[2]+' ('+frS(W.wk[2].a)+' – '+frD(W.wk[2].b)+')'); const RT=O(E.rets,2),TT=E.tot||{};
-  [['LIVREURS CONCERNÉS',fN(RT.drv)+' / '+fN(c.drv),fP(pctOf(RT.drv,c.drv))+' de la flotte',P],['VOLUME RETOURS',fN(RT.n)+' cmd','Moy. '+f1(RT.drv?RT.n/RT.drv:null)+' ret./livreur',P],['IMPACT FINANCIER',fN(RT.amt)+' DZD','Panier moy. : '+fN(RT.n?RT.amt/RT.n:null)+' DZD',PK],['LIVREURS RÉCIDIVISTES',fN(RT.rec)+' ('+fP(RT.recP,1)+')','≥ 2 retours sur 3 semaines','D9822B'],['VILLES CONCERNÉES',fN((RT.cities||[]).length),'Taux retours : '+fP(c.retR),P]].forEach((k,i)=>{ const x=0.35+i*1.88; cd(s,x,0.85,1.8,0.95,k[3]); tx(s,k[0],x+0.08,0.95,1.65,0.2,{fontSize:6.5,bold:true,color:SUB,align:'center'}); tx(s,k[1],x+0.08,1.15,1.65,0.35,{fontSize:12,bold:true,color:k[3]===P?INK:k[3],align:'center'}); tx(s,k[2],x+0.08,1.5,1.65,0.25,{fontSize:6.5,color:SUB,align:'center'}); });
-  cd(s,0.35,1.92,4.55,3.3); tx(s,'Répartition par ville ('+labs[2]+')',0.5,2.0,4,0.25,{fontSize:9.5,bold:true});
-  const RC=CR.filter(x=>x.ret>0).sort((a,b)=>b.ret-a.ret).slice(0,8), rr=[[H('VILLE',1),H('RETOURS'),H('PART'),H('TAUX')]]; RC.forEach(x=>rr.push([{text:x.c,options:{align:'left'}},{text:fN(x.ret)},{text:fP(pctOf(x.ret,c.ret),1)},{text:fP(x.retR)}]));
-  s.addTable(rr,{x:0.45,y:2.3,w:4.35,colW:[1.6,0.95,0.9,0.9],rowH:0.3,fontFace:F,fontSize:8,color:INK,align:'right',valign:'middle',border:{type:'solid',pt:0.5,color:'EEEAF7'}});
-  cd(s,5.1,1.92,4.55,3.3,null,'FFFBEB'); tx(s,'SIGNAUX FAIBLES & ANOMALIES À SURVEILLER ('+labs[2]+')',5.25,2.0,4.3,0.25,{fontSize:8.5,bold:true,color:'9A6B00'});
-  const CS2=(E.cases||[]).slice(0,4); if(!CS2.length) tx(s,'Aucun cas atypique détecté sur la période.',5.25,2.4,4.2,0.4,{fontSize:8.5,color:SUB});
-  CS2.forEach((k,i)=>{ const y=2.32+i*0.72; s.addShape('roundRect',{x:5.25,y,w:4.25,h:0.64,fill:{color:'FFFFFF'},line:{color:'F5E3A6',width:0.75},rectRadius:0.07}); tx(s,(i+1)+'. '+k.t,5.35,y+0.04,3.2,0.2,{fontSize:8.5,bold:true}); tx(s,fN(k.amt)+' DZD',8.2,y+0.04,1.2,0.2,{fontSize:8.5,bold:true,color:PK,align:'right'}); tx(s,k.a+' • '+k.n+' cas',5.35,y+0.26,4.05,0.34,{fontSize:7,color:SUB,valign:'top'}); });
-  // 13 synthèse
-  s=head('Rapport '+labs[2]+' Prêt • Synthèse Comparative Finalisée',labs[0]+' – '+labs[2]);
-  const eo=i=>O(E.onb,i), ef=i=>O(E.fr,i), ec=i=>O(E.csat,i), v2=(a,b)=>(a==null?'—':a)+' / '+(b==null?'—':b);
-  const SR=[['VOLUMÉTRIE','Total Commandes',r=>fN(r.n),dl(c.n,p.n),0,1],['','Commandes Livrées',r=>fN(r.d),dl(c.d,p.d),0,1],['','Taux de Succès (%)',r=>fP(r.succ),dl(c.succ,p.succ,1),1,1],['DÉLAIS & SLA','Délai Moyen DT (min)',r=>f1(r.dt)+' min',dl(c.dt,p.dt),0,0],['','Taux DT < 45 min (%)',r=>fP(r.inT),dl(c.inT,p.inT,1),1,1],['FLOTTE & QUALITÉ','Livreurs Actifs Uniques',r=>fN(r.drv)+' actifs',dl(c.drv,p.drv),0,1],['','Acceptance / Rejection (%)',r=>r.acc==null?'—':f1(r.acc)+'% / '+f1(r.rej)+'%',dl(c.acc,p.acc,1),1,1],['','Taux de Branding Food (%)',r=>fP(r.brand),dl(c.brand,p.brand,1),1,1],['','Nouveaux Blocages',r=>r.blocks==null?'—':fN(r.blocks),dl(c.blocks,p.blocks),0,0],['','Retours',r=>fN(r.ret)+' ('+fP(r.retR)+')',dl(c.ret,p.ret),0,0],['ACQUISITION & FRAUDE','Onboarding Activés (≥ 1 livr.)',null,dl(eo(2).tot,eo(1).tot),0,1],['','CSAT (notes ≥ 4★)',null,dl(ec(2).pct,ec(1).pct,1),1,1],['','Fraude High / Medium',null,dl(ef(2).m,ef(1).m),0,0]];
-  const hr=[['CATÉGORIE','INDICATEUR'].map((t,i)=>H(t,1)),...labs.map(l=>H(l)),H('ÉVOLUTION WOW')].flat(); const tr=[hr];
-  SR.forEach((k,ri)=>{ const vals=[0,1,2].map(i=>{ if(k[2]) return k[2](W.wk[i].r); if(k[1].startsWith('Onb')) return v2(eo(i).tot,eo(i).act); if(k[1].startsWith('CSAT')) return ec(i).pct==null?'—':fP(ec(i).pct,1); return E.fr?v2(ef(i).h,fN(ef(i).m)):'—'; }); const d=k[3],g=d==null||d===0?null:(d>0)===!!k[5], col=g==null?SUB:g?GR:RD;
-    tr.push([{text:k[0],options:{align:'left',bold:true,fontSize:7}},{text:k[1],options:{align:'left'}},{text:vals[0]},{text:vals[1]},{text:vals[2],options:{bold:true}},{text:sg(d,k[4]),options:{bold:true,color:col,fill:{color:g==null?'F4F2FA':g?'E6F8EF':'FDE8E8'}}}]); });
-  s.addTable(tr,{x:0.4,y:0.9,w:9.2,colW:[1.6,2.5,1.3,1.3,1.3,1.2],rowH:0.3,fontFace:F,fontSize:8,color:INK,align:'right',valign:'middle',border:{type:'solid',pt:0.5,color:'EEEAF7'}});
-  // 14 fin
-  s=pres.addSlide(); n++; s.background={color:'2A1368'};
-  s.addShape('ellipse',{x:6.2,y:2.8,w:5.5,h:5,fill:{color:'D01C7A',transparency:78},line:{color:'D01C7A',width:0,transparency:100}});
-  s.addShape('roundRect',{x:0.5,y:0.4,w:1.3,h:0.55,fill:{color:'FFFFFF'},line:{color:'FFFFFF',width:0},rectRadius:0.1}); s.addImage({data:LB,x:0.6,y:0.5,w:1.1,h:Math.round(1.1*LR*1000)/1000});
-  s.addShape('roundRect',{x:5.9,y:0.5,w:3.6,h:0.32,fill:{color:'FFFFFF',transparency:85},line:{color:'FFFFFF',width:0.5,transparency:60},rectRadius:0.16}); tx(s,'YASSIR FOOD • '+labs[2]+' ('+frS(W.wk[2].a)+' – '+frD(W.wk[2].b)+')',5.9,0.5,3.6,0.32,{fontSize:8.5,bold:true,color:'FFFFFF',align:'center'});
-  tx(s,'FIN DE PRÉSENTATION',1,1.55,8,0.25,{fontSize:9,bold:true,color:'F9A8D4',align:'center',charSpacing:4}); tx(s,'Merci pour votre attention',1,1.95,8,1.2,{fontSize:38,bold:true,color:'FFFFFF',align:'center'});
-  tx(s,"Disponible pour toute question, approfondissement opérationnel par région ou plan d'action pour la semaine suivante.",1.5,3.2,7,0.55,{fontSize:11,color:'E5DEFF',align:'center'});
-  s.addShape('roundRect',{x:3.3,y:3.95,w:3.4,h:0.8,fill:{color:'FFFFFF',transparency:88},line:{color:'FFFFFF',width:0.5,transparency:70},rectRadius:0.12}); s.addShape('roundRect',{x:3.45,y:4.1,w:0.5,h:0.5,fill:{color:PK},line:{color:PK,width:0},rectRadius:0.1}); tx(s,ini,3.45,4.1,0.5,0.5,{fontSize:12,bold:true,color:'FFFFFF',align:'center'});
-  tx(s,AU.name||'',4.1,4.1,2.5,0.28,{fontSize:10,bold:true,color:'FFFFFF'}); tx(s,(AU.role||'Fleet Manager')+' • Yassir Food (Algérie)',4.1,4.38,2.55,0.22,{fontSize:7.5,color:'E5DEFF'});
-  s.addShape('line',{x:0.5,y:5.05,w:9,h:0,line:{color:'FFFFFF',width:0.5,transparency:80}}); tx(s,'Yassir Food — Fleet Performance Dashboard & Analyse ('+per+')',0.5,5.15,7,0.25,{fontSize:8,color:'C4B5FD'});
+  let s=pres.addSlide(); s.background={color:P}; s.addShape('rect',{x:6.4,y:0,w:3.6,h:5.625,fill:{color:PK,transparency:15},line:{color:PK,width:0}});
+  s.addShape('roundRect',{x:7.2,y:0.45,w:2.4,h:1.05,fill:{color:'FFFFFF'},line:{color:'FFFFFF',width:0},rectRadius:0.12}); s.addImage({data:'image/png;base64,'+LOGO_B64,x:7.45,y:0.45+(1.05-1.9*LR)/2,w:1.9,h:Math.round(1.9*LR*1000)/1000});
+  s.addText('YASSIR EXPRESS',{x:0.6,y:0.7,w:6,h:0.3,fontFace:'Arial',fontSize:12,bold:true,color:'FFD0E2',margin:0,isTextBox:true});
+  s.addText('FLEET WEEKLY',{x:0.6,y:1.2,w:6,h:0.8,fontFace:'Arial',fontSize:40,bold:true,color:'FFFFFF',margin:0,isTextBox:true});
+  s.addText('PERFORMANCE REVIEW',{x:0.6,y:1.95,w:6,h:0.5,fontFace:'Arial',fontSize:22,bold:true,color:PK==='FF2D78'?'FFB3D1':'FFFFFF',margin:0,isTextBox:true});
+  s.addText(W.title,{x:0.6,y:2.7,w:7.5,h:0.35,fontFace:'Arial',fontSize:14,bold:true,color:'FFFFFF',margin:0,isTextBox:true});
+  s.addText('Périmètre : '+W.regionLabel,{x:0.6,y:3.1,w:7.5,h:0.5,fontFace:'Arial',fontSize:12,color:'E9DEFF',margin:0,isTextBox:true,valign:'top'});
+  s.addShape('roundRect',{x:0.6,y:3.75,w:4.9,h:0.85,fill:{color:'4A1AA6'},line:{color:'8F63E6',width:0.75},rectRadius:0.1});
+  s.addText('Prepared by',{x:0.8,y:3.82,w:4.5,h:0.22,fontFace:'Arial',fontSize:9,color:'C9B8F5',margin:0,isTextBox:true});
+  s.addText([{text:W.author.name,options:{bold:true,color:'FFFFFF'}},{text:'  •  '+W.author.role,options:{color:'FFB3D1'}}],{x:0.8,y:4.07,w:4.6,h:0.4,fontFace:'Arial',fontSize:13,margin:0,isTextBox:true});
+  s.addText(labs[2]+' vs '+labs[1]+' vs '+labs[0]+' Comparison • Operations • Availability • Driver Quality • Branding',{x:0.6,y:4.9,w:8,h:0.3,fontFace:'Arial',fontSize:9.5,color:'E9DEFF',margin:0,isTextBox:true});
+  // 1b scorecard vs objectifs
+  s=base('Scorecard vs Objectifs',HL.sc);
+  SCI.forEach((x,i)=>{ const tx=0.4+(i%3)*3.1, ty=1.15+Math.floor(i/3)*1.95; tile(s,tx,ty,2.95,1.8,x.l.toUpperCase(),x.v,x.txt,dTxt(x.d,x.pt)+' vs '+labs[1],x.col,x.gd,{lw:1.6}); const stt=x.st==='g'?['ATTEINT',GR]:x.st==='r'?['NON ATTEINT',RD]:x.st==='o'?['PROCHE','E0A100']:null; if(stt) chip(s,tx+2.95-1.25,ty+0.12,1.15,stt[0],stt[1]); });
+  s.addText('Vert = objectif atteint • orange = à moins de 10 % de l’objectif • rouge = en dessous de l’objectif.',{x:0.4,y:5.02,w:9.2,h:0.25,fontFace:'Arial',fontSize:8,color:SUB,margin:0,isTextBox:true});
+  // 2 overview
+  s=base('Executive Fleet Overview',HL.ov);
+  ['n','d','succ','dt','inT','npc','nda','ndaR','ret','brand'].forEach((k,i)=>kt(s,0.4+(i%5)*1.84,1.1+Math.floor(i/5)*1.95,1.76,1.85,k));
+  s.addText('Livreurs actifs : '+fN(c.drv)+' • DT = moyenne de « delivery time(M) » sur les livrées • Indisponibilité = « pas de livreur disponible » ÷ commandes.',{x:0.4,y:5.02,w:9.2,h:0.25,fontFace:'Arial',fontSize:8,color:SUB,margin:0,isTextBox:true});
+  // 3 operations
+  s=base('Operations Performance',HL.op);
+  line(s,0.4,1.1,4.5,2.6,'DT moyen (min)',labs,[{n:'DT moyen',v:W.wk.map(w=>w.r.dt)}],'0.00',[P]);
+  line(s,5.1,1.1,4.5,2.6,'Orders In Time < 45 min (%)',labs,[{n:'In Time',v:W.wk.map(w=>w.r.inT)}],'0.00',[PK]);
+  kt(s,0.4,3.85,2.9,1.3,'dt'); kt(s,3.55,3.85,2.9,1.3,'inT'); kt(s,6.7,3.85,2.9,1.3,'d');
+  // 3b demande vs offre
+  if(W.hm){ const hm=W.hm; s=base('Demande vs offre par créneau',HL.hm);
+    const fillOf=p=>p==null?'F3F3F7':p>=20?'FAD4CC':p>=10?'FFF1CC':'D6F5E3', hd=[{text:'',options:{fill:{color:P}}}].concat(hm.hours.map(h=>({text:h+'h',options:{bold:true,color:'FFFFFF',fill:{color:P},fontSize:8,align:'center'}})));
+    const rows=hm.rows.map(r=>[{text:r.lab,options:{bold:true,fontSize:9,color:INK}}].concat(r.cells.map(z=>({text:z?String(Math.round(z.pct)):'·',options:{fontSize:8.5,align:'center',color:z?INK:SUB,fill:{color:fillOf(z?z.pct:null)}}})))), cw=Math.min(0.8,8.6/hm.hours.length);
+    s.addTable([hd].concat(rows),{x:0.4,y:1.1,w:0.6+cw*hm.hours.length,colW:[0.6].concat(hm.hours.map(()=>cw)),rowH:0.3,border:{type:'solid',pt:0.5,color:'FFFFFF'},fontFace:'Arial'});
+    tile(s,0.4,3.7,2.9,1.25,'CRÉNEAUX EN TENSION',fP(hm.redPct,0),'échec ≥ 20 % • '+hm.n+' créneaux analysés',null,RD,null);
+    tile(s,3.55,3.7,2.9,1.25,'PIRE CRÉNEAU',hm.worst?hm.worst.lab:'—',hm.worst?fP(hm.worst.pct,0)+' d’échec • '+fN(hm.worst.n)+' commandes':'',null,'E0A100',null);
+    tile(s,6.7,3.7,2.9,1.25,'PIC DE CHARGE',hm.peak?String(hm.peak.load).replace('.',',')+' cmd/livreur':'—',hm.peak?hm.peak.lab:'',null,P,null);
+    s.addText('Chaque case = % de commandes non livrées sur le créneau (vert < 10 % • orange 10–20 % • rouge ≥ 20 %).',{x:0.4,y:5.02,w:9.2,h:0.25,fontFace:'Arial',fontSize:8,color:SUB,margin:0,isTextBox:true});
+  }
+  // 4 availability
+  s=base('Driver Availability',HL.av);
+  line(s,0.4,1.1,4.5,2.6,'Pas de livreur disponible (taux %)',labs,[{n:'Taux',v:W.wk.map(w=>w.r.ndaR)}],'0.0000',[PK]);
+  line(s,5.1,1.1,4.5,2.6,'Non prise en charge par le livreur (taux %)',labs,[{n:'Taux',v:W.wk.map(w=>w.r.npcR)}],'0.0000',[P]);
+  kt(s,0.4,3.85,2.9,1.3,'nda'); kt(s,3.55,3.85,2.9,1.3,'ndaR'); kt(s,6.7,3.85,2.9,1.3,'npc');
+  // 4b fleet health
+  s=base('Fleet Health',HL.fl);
+  bar(s,0.4,1.1,4.5,2.2,'Livreurs actifs',labs,W.wk.map(w=>w.r.drv),'#,##0',P);
+  line(s,5.1,1.1,4.5,2.2,'Rétention des livreurs (%)',labs,[{n:'Rétention',v:W.wk.map(w=>w.r.rten)}],'0.0',[PK]);
+  const ft=(i,l,k,f,pt,up,col)=>{ const cu=c[k], pr=p[k], q2=q[k], d=delta(k,cu,pr,pt); tile(s,0.4+i*1.52,3.45,1.46,1.6,l,cu==null?'—':f(cu),labs[1]+' : '+(pr==null?'—':f(pr))+'\n'+labs[0]+' : '+(q2==null?'—':f(q2)),dTxt(d,pt),col,d==null||d===0||up==null?null:(d>0)===up); };
+  ft(0,'LIVREURS ACTIFS','drv',fN,false,true,P); ft(1,'NOUVEAUX','newD',fN,false,true,GR); ft(2,'PERDUS','lost',fN,false,false,RD); ft(3,'RÉTENTION','rten',v=>fP(v,1),true,true,'2563EB'); ft(4,'LIVR. / LIVREUR','per',v=>String(v).replace('.',','),false,true,PK); ft(5,'TOP 20 % LIVREURS','top20',v=>fP(v,1),true,null,'E0A100');
+  s.addText('Nouveau = 1re livraison cette semaine • Perdu = actif la semaine d’avant, absent cette semaine • Top 20 % = part des livraisons des 20 % de livreurs les plus actifs.',{x:0.4,y:5.1,w:9.2,h:0.18,fontFace:'Arial',fontSize:7.5,color:SUB,margin:0,isTextBox:true});
+  // 5 acceptance
+  if(W.wk.some(w=>w.r.acc!=null||w.r.rej!=null||w.r.blocks!=null)){ s=base('Acceptance Rate & Driver Quality','Acceptation, rejet et nouveaux blocages');
+  line(s,0.4,1.1,4.5,2.6,'Taux d’acceptation / rejet (%)',labs,[{n:'Acceptation',v:W.wk.map(w=>w.r.acc)},{n:'Rejet',v:W.wk.map(w=>w.r.rej)}],'0.00',[P,PK]);
+  bar(s,5.1,1.1,4.5,2.6,'Nouveaux blocages',labs,W.wk.map(w=>w.r.blocks),'0',RD);
+  tile(s,0.4,3.85,2.9,1.3,'ACCEPTATION '+labs[2].toUpperCase(),fP(c.acc),labs[1]+' : '+fP(p.acc),null,P,null);
+  tile(s,3.55,3.85,2.9,1.3,'REJET '+labs[2].toUpperCase(),fP(c.rej),labs[1]+' : '+fP(p.rej),null,'E0A100',null);
+  tile(s,6.7,3.85,2.9,1.3,'NOUVEAUX BLOCAGES '+labs[2].toUpperCase(),c.blocks==null?'—':String(c.blocks),labs[1]+' : '+(p.blocks==null?'—':p.blocks)+' • '+labs[0]+' : '+(q.blocks==null?'—':q.blocks),null,RD,null); }
+  // 5b annulations
+  s=base('Cancellation Breakdown',HL.ca);
+  s.addText('Annulations par cause (nombre)',{x:0.4,y:1.1,w:4.5,h:0.28,fontFace:'Arial',fontSize:10.5,bold:true,color:INK,margin:0,isTextBox:true});
+  s.addChart(pres.charts.BAR,[{name:'Admin',labels:labs,values:W.wk.map(w=>w.r.adm)},{name:'Client',labels:labs,values:W.wk.map(w=>w.r.cli)},{name:'Restaurant',labels:labs,values:W.wk.map(w=>w.r.rst)}],{x:0.4,y:1.4,w:4.5,h:2.3,barDir:'col',barGrouping:'clustered',chartColors:[P,'E0A100',PK],showLegend:true,legendPos:'b',legendFontSize:9,showValue:true,dataLabelPosition:'outEnd',dataLabelFontSize:8,dataLabelColor:INK,dataLabelFormatCode:'#,##0',catAxisLabelFontSize:9,valAxisLabelFontSize:8,valAxisLabelColor:SUB,catAxisLabelColor:SUB,valGridLine:{color:'E5E7EB',size:0.5},catGridLine:{style:'none'}});
+  line(s,5.1,1.1,4.5,2.6,'Taux d’annulation (%)',labs,[{n:'Annulation',v:W.wk.map(w=>w.r.cancR)}],'0.00',[RD]);
+  [['ANNULATIONS',fN(c.canc),fP(c.cancR)+' des commandes',RD],['ADMIN',fP(c.admP,1),fN(c.adm)+' annulations',P],['CLIENT',fP(c.cliP,1),fN(c.cli)+' annulations','E0A100'],['RESTAURANT',fP(c.rstP,1),fN(c.rst)+' annulations',PK],['ADMIN : SANS LIVREUR',fP(c.ndaAdm,1),'pas de livreur disponible',RD],['ADMIN : NON PRISE EN CHARGE',fP(c.npcAdm,1),'refus / non prise en charge','2563EB']].forEach((x,i)=>tile(s,0.4+i*1.52,3.85,1.46,1.25,x[0],x[1],x[2],null,x[3],null));
+  // 6 branding
+  s=base('Branding & Box Control',HL.br);
+  line(s,0.4,1.1,4.5,2.5,'Taux de branding (%)',labs,[{n:'Branding',v:W.wk.map(w=>w.r.brand)}],'0.00',[PK]);
+  bar(s,5.1,1.1,4.5,2.5,'Commandes livrées',labs,W.wk.map(w=>w.r.d),'#,##0',P);
+  tile(s,0.4,3.7,2.2,1.5,'BRANDED DELIVERED',fN(c.box),'Livrées par les Freelance Box • Part : '+fP(c.brand),null,P,null);
+  tile(s,2.75,3.7,2.2,1.5,'NON BRANDÉ DELIVERED',fN(c.free),'Livrées par les Freelance • Part : '+fP(pctOf(c.free,c.d)),null,PK,null);
+  tile(s,5.1,3.7,2.2,1.5,'PRESTATAIRES',fN(c.pres),'Part : '+fP(pctOf(c.pres,c.d)),null,GR,null);
+  kt(s,7.45,3.7,2.15,1.5,'brand');
+  // 7 scorecard
+  s=base('Regional Scorecard','Branding & Returns • priorité : régions avec les plus fortes baisses de branding');
+  const H=['Région','Cmd '+labs[2],'Succès','DT','Brand '+labs[1],'Brand '+labs[2],'Δ Brand','Ret '+labs[1],'Ret '+labs[2]].map(t=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:P},fontSize:9,align:'center'}}));
+  const rows=W.scorecard.slice(0,11).map(r=>[r.region,fN(r.orders),fP(r.succ,1),r.dt==null?'—':fM(r.dt).replace(' min',''),fP(r.b1,1),fP(r.b2,1),r.db==null?'—':(r.db>0?'+':'')+r.db.toLocaleString('fr-FR')+' pt',fP(r.r1),fP(r.r2)].map((t,j)=>({text:t,options:{fontSize:9,align:j?'center':'left',bold:j===0||j===6,color:j===6?(r.db==null?SUB:r.db>=0?GR:RD):INK}})));
+  s.addTable([H].concat(rows.length?rows:[[{text:'Aucune donnée',options:{colspan:9,fontSize:9}}]]),{x:0.4,y:1.1,w:9.2,colW:[1.9,0.95,0.85,0.8,1.0,1.0,0.95,0.9,0.85],rowH:Math.min(0.38,3.7/(Math.max(1,rows.length)+1)),border:{type:'solid',pt:0.5,color:'E5E7EB'},fontFace:'Arial'});
+  s.addText('Returns % = commandes « Returned » ÷ commandes livrées.',{x:0.4,y:5.0,w:9.2,h:0.25,fontFace:'Arial',fontSize:8,color:SUB,margin:0,isTextBox:true});
+  // ===== slides complémentaires (CSAT · Onboarding · Fraude · Retours · Synthèse) =====
+  if(W.ext){ const X=W.ext, rng=labs[0]+' – '+labs[2];
+    const wow=(a,b,pt)=>a==null||b==null?null:pt?r2(a-b):(b?r2((a-b)/b*100):null), wt=(d,pt)=>d==null?'—':(d>0?'+':d<0?'−':'')+Math.abs(d).toLocaleString('fr-FR')+(pt?' pts':' %');
+    const col=(d,up)=>d==null||d===0?SUB:((d>0)===!!up?GR:RD), th=t=>({text:t,options:{bold:true,color:'FFFFFF',fill:{color:P},fontSize:9,align:'center'}}), td=(t,o)=>({text:String(t),options:Object.assign({fontSize:9,align:'center',color:INK},o||{})});
+    const pbar=(s,x,y,w,lab,sub,pct,cl)=>{ s.addText(lab,{x,y,w:w*0.6,h:0.22,fontFace:'Arial',fontSize:9.5,bold:true,color:INK,margin:0,isTextBox:true}); s.addText((sub?sub+'  ':'')+(pct==null?'—':fP(pct,1)),{x:x+w*0.55,y,w:w*0.45,h:0.22,fontFace:'Arial',fontSize:9.5,bold:true,color:cl,align:'right',margin:0,isTextBox:true});
+      s.addShape('roundRect',{x,y:y+0.25,w,h:0.09,fill:{color:'E5E7EB'},line:{color:'E5E7EB',width:0},rectRadius:0.04}); if(pct) s.addShape('roundRect',{x,y:y+0.25,w:Math.max(0.05,w*Math.min(100,pct)/100),h:0.09,fill:{color:cl},line:{color:cl,width:0},rectRadius:0.04}); };
+    // CSAT
+    let s=base('Incidents & CSAT',rng+' • CSAT = part des livraisons notées ≥ 4★ (Driver Rating)'); const cs=X.csat, i2=X.inc[2], tI=i2.ret+i2.npc+i2.nda+i2.adm+i2.cli+i2.rst, sh=n=>tI?r2(n/tI*100):null;
+    if(X.hasRt){ tile(s,0.4,1.1,2.9,1.3,'CUSTOMER SATISFACTION '+labs[2].toUpperCase(),fP(cs[2].pct,1),'Taux de notes ≥ 4★ • '+fN(cs[2].n)+' notes',null,P,null);
+      cs.forEach((z,i)=>tile(s,3.45+i*2.05,1.1,1.95,1.3,labs[i]+' RATING',z.avg==null?'—':z.avg.toLocaleString('fr-FR')+' ★',fP(z.pct,1)+' ≥ 4★ • '+fN(z.n)+' notes',null,i===2?PK:'2563EB',null)); }
+    else s.addText('Aucune note livreur dans l’export chargé.',{x:0.4,y:1.2,w:9.2,h:0.4,fontFace:'Arial',fontSize:10,color:SUB,margin:0,isTextBox:true});
+    s.addText('Répartition des incidents ('+labs[2]+') — '+fN(tI)+' cas',{x:0.4,y:2.55,w:9.2,h:0.28,fontFace:'Arial',fontSize:10.5,bold:true,color:INK,margin:0,isTextBox:true});
+    [['Non prise en charge livreur',i2.npc,'E0A100'],['Pas de livreur disponible',i2.nda,RD],['Retours (returned Earning)',i2.ret,PK],['Autres annulations admin',i2.adm,P],['Annulations client',i2.cli,'2563EB'],['Annulations restaurant',i2.rst,GR]].forEach((z,i)=>pbar(s,0.4+(i%2)*4.7,2.9+Math.floor(i/2)*0.7,4.4,z[0],fN(z[1])+' cas',sh(z[1]),z[2]));
+    // Restaurants
+    const RS=W.rest;
+    if(RS){ s=base('Restaurants — Performance & Vigilance',rng+' • '+labs[2]+' vs '+labs[1]+' • restaurants partenaires du périmètre');
+      const cut=(t,n)=>String(t).length>n?String(t).slice(0,n-1)+'…':String(t), bd=(v,t,up)=>v!=null&&(up?v<t:v>t);
+      tile(s,0.4,1.05,2.15,1.2,'RESTAURANTS ACTIFS',fN(RS.act[1]),labs[1]+' : '+fN(RS.act[0]),null,P,null);
+      tile(s,2.65,1.05,2.15,1.2,'PART DU TOP 10',fP(RS.t10,1),'n°1 : '+cut(RS.top1,24),null,PK,null);
+      tile(s,4.9,1.05,2.15,1.2,'ANNULATIONS RESTAURANT',fN(RS.rc[1]),fP(RS.rr[1],2)+' des cmd • '+labs[1]+' : '+fN(RS.rc[0]),null,'E0A100',null);
+      tile(s,7.15,1.05,2.45,1.2,'À SURVEILLER',fN(RS.watch.length),'restaurants ≥ '+RS.min+' cmd hors objectifs',null,RD,null);
+      const RR=RS.top.slice(0,5).map(x=>[td(cut(x.name,34),{align:'left',bold:true}),td(fN(x.n)),td(x.wow==null?'—':wt(x.wow),{bold:true,color:col(x.wow,1)}),td(fP(x.succ,0),{bold:bd(x.succ,W.tg.succ,1),color:bd(x.succ,W.tg.succ,1)?RD:INK}),td(x.dt==null?'—':Math.round(x.dt)+' min',{bold:bd(x.dt,W.tg.dt+5,0),color:bd(x.dt,W.tg.dt+5,0)?RD:INK}),td(fP(x.inT,0)),td(x.rst),td(x.ret)]);
+      s.addTable([['Restaurant','Commandes','Évol. WoW','Succès','DT moyen','In Time','Annul. resto','Retours'].map(th)].concat(RR),{x:0.4,y:2.4,w:9.2,colW:[2.6,0.95,1.0,0.85,0.9,0.85,1.15,0.9],rowH:0.28,border:{type:'solid',pt:0.5,color:'E5E7EB'},fontFace:'Arial'});
+      s.addShape('rect',{x:0.4,y:4.22,w:4.5,h:0.04,fill:{color:RD},line:{color:RD,width:0}}); s.addShape('rect',{x:5.1,y:4.22,w:4.5,h:0.04,fill:{color:P},line:{color:P,width:0}});
+      s.addText('À surveiller',{x:0.4,y:4.3,w:4.5,h:0.22,fontFace:'Arial',fontSize:10,bold:true,color:RD,margin:0,isTextBox:true});
+      s.addText(RS.watch.length?RS.watch.slice(0,3).map((x,i,a)=>({text:cut(x.name,26)+' — '+x.fl.slice(0,2).join(' • '),options:{bullet:{indent:10},breakLine:i<a.length-1}})):[{text:'Aucun restaurant hors objectifs.',options:{bullet:{indent:10}}}],{x:0.4,y:4.55,w:4.5,h:0.68,fontFace:'Arial',fontSize:8.5,color:INK,margin:0,isTextBox:true,valign:'top',fit:'shrink'});
+      s.addText('Plan d’action superviseur',{x:5.1,y:4.3,w:4.5,h:0.22,fontFace:'Arial',fontSize:10,bold:true,color:P,margin:0,isTextBox:true});
+      s.addText(RS.acts.slice(0,3).map((t,i,a)=>({text:t,options:{bullet:{indent:10},breakLine:i<a.length-1}})),{x:5.1,y:4.55,w:4.5,h:0.68,fontFace:'Arial',fontSize:8.5,color:INK,margin:0,isTextBox:true,valign:'top',fit:'shrink'}); }
+    // Onboarding
+    s=base('Onboarding & Acquisition flotte',labs[2]+' • base : livreurs dont la 1re livraison tombe dans la semaine'); const o=X.onb, cum=o.reduce((a,z)=>a+z.tot,0);
+    o.forEach((z,i)=>tile(s,0.4+i*1.85,1.1,1.75,1.3,'NOUVEAUX '+labs[i],fN(z.tot),'sur '+fN(z.act)+' actifs • '+fP(pctOf(z.tot,z.act),1),null,i===2?PK:P,null));
+    tile(s,5.95,1.1,1.75,1.3,'CUMUL 3 SEMAINES',fN(cum),'livreurs activés',null,GR,null); tile(s,7.8,1.1,1.8,1.3,'RÉTENTION '+labs[2],fP(c.rten,1),fN(c.lost)+' perdus vs '+labs[1],null,'2563EB',null);
+    [['FREELANCE BOX',o[2].box,P],['FREELANCE',o[2].free,PK],['PRESTATAIRES',o[2].pres,GR],['AUTRES TYPES',o[2].oth,'E0A100']].forEach((z,i)=>tile(s,0.4+i*2.325,2.7,2.2,1.2,z[0],fN(z[1]),'nouveaux '+labs[2],null,z[2],null));
+    s.addText('Données de formation (programmés / présents) et de parrainage absentes de l’export commandes : activation mesurée à la première livraison.',{x:0.4,y:4.2,w:9.2,h:0.4,fontFace:'Arial',fontSize:9,color:SUB,margin:0,isTextBox:true});
+    // Fraude
+    s=base('Fraude & Expansion',rng+' • signaux calculés sur les livraisons du périmètre'); const f=X.fl, SG=[['Resto concentration (≥ 80 %)','conc',RD],['Low distance (≤ 500 m)','low','E0A100'],['High discount (≥ 50 %)','disc',GR],['Multiple orders (≥ 3 / client / jour)','mult',P]], mxs=Math.max(1,...SG.map(z=>f[2][z[1]]));
+    s.addText('Signaux LMD ('+labs[2]+' vs '+labs[1]+')',{x:0.4,y:1.1,w:5.6,h:0.28,fontFace:'Arial',fontSize:10.5,bold:true,color:INK,margin:0,isTextBox:true});
+    SG.forEach((z,i)=>{ const d=wow(f[2][z[1]],f[1][z[1]]); s.addText(z[0]+'  ('+labs[1]+' : '+fN(f[1][z[1]])+')',{x:0.4,y:1.5+i*0.75,w:4,h:0.22,fontFace:'Arial',fontSize:9.5,bold:true,color:INK,margin:0,isTextBox:true});
+      s.addText(fN(f[2][z[1]])+'  '+wt(d),{x:3.4,y:1.5+i*0.75,w:2.6,h:0.22,fontFace:'Arial',fontSize:9.5,bold:true,color:col(d,0),align:'right',margin:0,isTextBox:true});
+      s.addShape('roundRect',{x:0.4,y:1.76+i*0.75,w:5.6,h:0.1,fill:{color:'E5E7EB'},line:{color:'E5E7EB',width:0},rectRadius:0.04}); s.addShape('roundRect',{x:0.4,y:1.76+i*0.75,w:Math.max(0.05,5.6*f[2][z[1]]/mxs),h:0.1,fill:{color:z[2]},line:{color:z[2],width:0},rectRadius:0.04}); });
+    if(X.fr){ X.fr.forEach((z,i)=>tile(s,6.3,1.1+i*1.0,3.3,0.9,'FRAUDE HIGH '+labs[i],fN(z.h),'Medium : '+fN(z.m),null,i===2?RD:P,null)); }
+    else { s.addShape('roundRect',{x:6.3,y:1.1,w:3.3,h:1.5,fill:{color:BG},line:{color:'E5E7EB',width:0.75},rectRadius:0.08}); s.addText('Fichier fraude non importé',{x:6.45,y:1.2,w:3.0,h:0.28,fontFace:'Arial',fontSize:10.5,bold:true,color:INK,margin:0,isTextBox:true}); s.addText('Les compteurs High / Medium s’affichent après import du fichier dans « Suivi flotte ».',{x:6.45,y:1.52,w:3.0,h:0.9,fontFace:'Arial',fontSize:9,color:SUB,margin:0,isTextBox:true,valign:'top'}); }
+    s.addText(fN(f[2].concD)+' livreur(s) en concentration restaurant • '+fN(f[2].multC)+' client(s) avec ≥ 3 commandes le même jour ('+labs[2]+').',{x:0.4,y:4.6,w:9.2,h:0.3,fontFace:'Arial',fontSize:9,color:SUB,margin:0,isTextBox:true});
+    // Retours
+    s=base('Audit Retours',rng+' • commandes « Returned » (valeur = Total Food)'); const R=X.rets, T=X.tot, cc=a=>a.cities.length?a.cities.slice(0,3).join(', ')+(a.cities.length>3?' +'+(a.cities.length-3):''):'—', dz=n=>fN(n)+' DZD';
+    s.addTable([[th('Métrique')].concat(labs.map(th),[th('Total 3 sem.')]),
+      [td('Nombre de retours',{align:'left'})].concat(R.map(z=>td(fN(z.n))),[td(fN(T.n),{bold:true})]),
+      [td('Montant total',{align:'left'})].concat(R.map(z=>td(dz(z.amt))),[td(dz(T.amt),{bold:true})]),
+      [td('Villes impactées',{align:'left'})].concat(R.map(z=>td(cc(z))),[td(T.cities.length,{bold:true})]),
+      [td('Livreurs • récidive',{align:'left'})].concat(R.map(z=>td(fN(z.drv)+' • '+fP(z.recP,0))),[td(fN(T.drv)+' • '+fP(T.recP,0),{bold:true})])],
+      {x:0.4,y:1.1,w:9.2,colW:[2.2,1.7,1.7,1.7,1.9],rowH:0.3,border:{type:'solid',pt:0.5,color:'E5E7EB'},fontFace:'Arial'});
+    s.addText('Cas critiques & récidives',{x:0.4,y:2.85,w:5.4,h:0.26,fontFace:'Arial',fontSize:10.5,bold:true,color:INK,margin:0,isTextBox:true});
+    s.addText(X.cases.length?X.cases.map((z,i)=>({text:z.t+' — '+z.a+' • '+z.n+' cas • '+dz(z.amt),options:{bullet:{indent:10},breakLine:i<X.cases.length-1}})):[{text:'Aucune récidive détectée sur les 3 semaines.',options:{bullet:{indent:10}}}],{x:0.4,y:3.15,w:5.4,h:1.9,fontFace:'Arial',fontSize:9.5,color:INK,margin:0,isTextBox:true,valign:'top',fit:'shrink'});
+    s.addText('Protocole opérationnel',{x:6.1,y:2.85,w:3.5,h:0.26,fontFace:'Arial',fontSize:10.5,bold:true,color:P,margin:0,isTextBox:true});
+    s.addText(['Rattacher chaque retour à sa semaine d’origine.','Croiser chaque semaine Téléphone client × Livreur × Restaurant.','Vérifier tout retour à distance nulle (≤ 0,05 km) ou > 10 km.','Suspension immédiate en cas de collusion ou double récidive.'].map((t,i,a)=>({text:t,options:{bullet:{indent:10},breakLine:i<a.length-1}})),{x:6.1,y:3.15,w:3.5,h:1.9,fontFace:'Arial',fontSize:9.5,color:INK,margin:0,isTextBox:true,valign:'top',fit:'shrink'});
+    // Synthèse comparative
+    s=base('Synthèse Comparative',rng+' • évolution WoW = '+labs[2]+' vs '+labs[1]); const g=W.wk.map(w=>w.r), f2=v=>fP(v,2);
+    const L=[['VOLUMÉTRIE','Total commandes','n',fN,0,1],['','Commandes livrées','d',fN,0,1],['','Taux de succès','succ',f2,1,1],['DÉLAIS & SLA','Délai moyen DT','dt',v=>fM(v),0,0],['','Commandes DT < 45 min','in45',fN,0,1],['','Taux DT < 45 min','inT',f2,1,1],['ANNULATIONS & RETOURS','Non prise en charge','npc',fN,0,0],['','Pas de livreur dispo','nda',fN,0,0],['','Retours (returned Earning)','ret',fN,0,0],['FLOTTE & BRANDING','Commandes flotte brandée','box',fN,0,1],['','Pénétration brandée','brand',f2,1,1]];
+    s.addTable([[th('Catégorie'),th('Indicateur')].concat(labs.map(th),[th('WoW')])].concat(L.map(z=>{ const d=wow(g[2][z[2]],g[1][z[2]],z[4]); return [td(z[0],{align:'left',bold:true,fontSize:8}),td(z[1],{align:'left'})].concat(g.map(x=>td(x[z[2]]==null?'—':z[3](x[z[2]]))),[td(wt(d,z[4]),{bold:true,color:col(d,z[5])})]); })),
+      {x:0.4,y:1.1,w:9.2,colW:[1.9,2.3,1.25,1.25,1.25,1.25],rowH:0.3,border:{type:'solid',pt:0.5,color:'E5E7EB'},fontFace:'Arial'});
+  }
+
+  // 8 synthèse
+  s=base('Executive Summary & Key Priorities','Synthèse automatique à partir des chiffres • '+labs[2]+' vs '+labs[1]);
+  const li=(arr,col)=>arr.length?arr.map((t,i)=>({text:t,options:{bullet:{indent:10},breakLine:i<arr.length-1,fontSize:10,color:INK,paraSpaceAfter:5}})):[{text:'—',options:{fontSize:10,color:SUB}}];
+  s.addText('Points positifs',{x:0.4,y:1.1,w:4.4,h:0.3,fontFace:'Arial',fontSize:12,bold:true,color:GR,margin:0,isTextBox:true});
+  s.addText(li(W.sum.good),{x:0.4,y:1.45,w:4.4,h:1.5,fontFace:'Arial',margin:0,valign:'top',isTextBox:true});
+  s.addText('Points d’attention',{x:0.4,y:3.05,w:4.4,h:0.3,fontFace:'Arial',fontSize:12,bold:true,color:RD,margin:0,isTextBox:true});
+  s.addText(li(W.sum.bad),{x:0.4,y:3.4,w:4.4,h:1.6,fontFace:'Arial',margin:0,valign:'top',isTextBox:true});
+  s.addText('Priorités semaine suivante',{x:5.1,y:1.1,w:4.5,h:0.3,fontFace:'Arial',fontSize:12,bold:true,color:P,margin:0,isTextBox:true});
+  s.addText(li(W.sum.next),{x:5.1,y:1.45,w:4.5,h:3.5,fontFace:'Arial',margin:0,valign:'top',isTextBox:true});
   return pres; }
 window.__wkApi={compute,buildDeck,summary,KP};
 
