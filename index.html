@@ -5051,7 +5051,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 'use strict';
 const $=id=>document.getElementById(id), S=v=>v==null?'':String(v).trim();
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const MEMF={}; const BIGK=['yassirFleetFraudV1','yassirFleetNpcV1','yassirAcceptV1'];
+const MEMF={}; window.__MEMF=MEMF; const BIGK=['yassirFleetFraudV1','yassirFleetNpcV1','yassirAcceptV1'];
 const KVP=(()=>{ let db=null; const open=()=>db?Promise.resolve(db):new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('IndexedDB indisponible')); const r=indexedDB.open('YassirFleetKV',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>{ db=r.result; res(db); }; r.onerror=()=>rej(r.error); });
   const tx=(m,fn)=>open().then(d=>new Promise((res,rej)=>{ const t=d.transaction('kv',m), st=t.objectStore('kv'); let out; try{ out=fn(st); }catch(e){ return rej(e); } t.oncomplete=()=>res(out?out.result:true); t.onerror=t.onabort=()=>rej(t.error||new Error('écriture annulée')); }));
   return { put:(k,v)=>tx('readwrite',st=>st.put(v,k)), del:k=>tx('readwrite',st=>st.delete(k)), get:k=>tx('readonly',st=>st.get(k)),
@@ -7753,7 +7753,7 @@ const isoWeek=dn=>{ const d=new Date(dn*DAY), t=new Date(Date.UTC(d.getUTCFullYe
 const isoS=dn=>new Date(dn*DAY).toISOString().slice(0,10), frD=dn=>{ const s=isoS(dn); return s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4); };
 const frS=dn=>{ const s=isoS(dn); return s.slice(8)+'/'+s.slice(5,7); };
 const MOIS=['JANVIER','FÉVRIER','MARS','AVRIL','MAI','JUIN','JUILLET','AOÛT','SEPTEMBRE','OCTOBRE','NOVEMBRE','DÉCEMBRE'];
-const LSg=(k,d)=>{ try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } };
+const LSg=(k,d)=>{ try{ const M=window.__MEMF; if(M&&M[k]!=null) return M[k]; }catch(e){} try{ const v=JSON.parse(localStorage.getItem(k)); return v==null?d:v; }catch(e){ return d; } };
 
 // ---------- données de base (mises en cache) ----------
 let INFO=null;
