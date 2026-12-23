@@ -9338,7 +9338,11 @@ const L=W.filter(o=>o.ok),F=[...grp(L,o=>o.box?'Freelance Box':'Freelance')].map
 const RL=[...grp(R,o=>o.drv)].map(([n,a])=>{const l=W.filter(o=>o.drv===n&&o.ok).length;return{livreur:n,ville:a[0].v,type:a[0].box?'Freelance Box':'Freelance',retours:a.length,livraisons:l,taux:pc(a.length,l+a.length),montant:Math.round(sum(a.map(o=>o.amt))),signal:'retours à vérifier'}}).filter(x=>x.montant>5000).sort((a,b)=>b.montant-a.montant);
 const lost=W.filter(o=>!o.ok&&!o.run),mot=FAM.map((famille,i)=>{const n=lost.filter(o=>fam(o.r['cancellation reason']||o.r['cancellation reason '])===i).length;return{famille,commandes:n,part:pc(n,lost.length)}}).sort((a,b)=>b.commandes-a.commandes);
 const risk=sum(RL.map(x=>x.montant)),cnt=grp(R,o=>o.drv),abs=R.filter(o=>fam(o.r['cancellation reason']||o.r['cancellation reason '])===2).length;
-const DS={w49:[],w49_villes:[],total:[{...T,market:0,auto:0,par_livreur:T.livreurs?r1(T.livrees/T.livreurs):0,bonus_pluie:0,cout_pluie:0,valeur_retours:Math.round(M),plus120:L.filter(o=>o.d>120).length}],
+const ps=new Date(y,kind==='m'?mo-2:mo-1,kind==='m'?1:dd-7),PW=all.filter(o=>o.v&&o.t>=ps&&o.t<start),ref=kind==='m'?MO[ps.getMonth()]:'W'+wno(ps),
+pst=a=>{const s=st(a);return{...s,par_livreur:s.livreurs?r1(s.livrees/s.livreurs):0}},
+w49=PW.length?[{...pst(PW),branding_tizi:st(PW.filter(o=>o.v==='Tizi Ouzou')).branding,branding_boumerdes:st(PW.filter(o=>o.v==='Boumerdès')).branding}]:[],
+w49v=[...grp(PW,o=>o.v)].map(([ville,a])=>({ville,...pst(a)}));
+const DS={w49,w49_villes:w49v,total:[{...T,market:0,auto:0,par_livreur:T.livreurs?r1(T.livrees/T.livreurs):0,bonus_pluie:0,cout_pluie:0,valeur_retours:Math.round(M),plus120:L.filter(o=>o.d>120).length}],
 pouls,pouls_villes:pv,villes,fiches:villes.map(x=>{const a=W.filter(o=>o.v===x.ville&&!o.ok),c=FAM.map((f,i)=>[f,a.filter(o=>fam(o.r['cancellation reason'])===i).length]).sort((p,q)=>q[1]-p[1])[0];return{...x,motif:c[0],part_motif:pc(c[1],a.length)}}),
 groupes:[['Alger','Blida'],['Oran','Sidi Bel Abbès']].map(g=>({ville:g.join(' + '),...st(W.filter(o=>g.includes(o.v)))})),
 heures:by(o=>o.t.getHours()>=11&&o.t.getHours()<23?o.t.getHours():null,'heure').sort((a,b)=>a.heure-b.heure),
@@ -9351,10 +9355,10 @@ ret_total:[{retours:R.length,montant:Math.round(M),moyen:R.length?Math.round(M/R
 const fr=d=>d.getDate()+' '+MO[d.getMonth()],per=fr(start)+' au '+fr(end)+' '+end.getFullYear(),cap=s=>s[0].toUpperCase()+s.slice(1);
 let h=new TextDecoder().decode(Uint8Array.from(atob(document.getElementById('rfd').textContent),c=>c.charCodeAt(0)));
 h=h.replace(/d3\.range\(7\)/g,'d3.range('+N+')').replace(/\b196\b(?=[;\/,)*])/g,N*28).replace(/Math\.min\(195,/g,'Math.min('+(N*28-1)+',');const i=h.indexOf('const DS=')+9,j=h.indexOf('const CA={}',i);h=h.slice(0,i)+JSON.stringify(DS).replace(/</g,'\\u003c')+';\n'+h.slice(j);
-h=h.replace(/Du mardi 15 au lundi 21 décembre 2026/g,'Du '+per).replace(/15 au 21 décembre 2026/g,per).replace(/(Évolution )?[Dd]epuis W49[^<"'.]*/g,'').replace(/const D=\[[^\]]*\]/,'const D='+JSON.stringify(days.map(d=>cap(lab(d))))).replace(/depuis mardi/g,'sur la période');
+h=h.replace(/Du mardi 15 au lundi 21 décembre 2026/g,'Du '+per).replace(/15 au 21 décembre 2026/g,per).replace(/W49/g,ref).replace(/const D=\[[^\]]*\]/,'const D='+JSON.stringify(days.map(d=>cap(lab(d))))).replace(/depuis mardi/g,'sur la période');
 const H=['Le bilan de la semaine','Les motifs de perte','Succès selon l’ancienneté du client','Temps par étape','Succès et rapidité par heure','Résultats par wilaya','Les wilayas, de près','Les secteurs les plus faibles','Les retours','La flotte'];let k=0;
 h=h.replace(/(<h[12][^>]*>)[\s\S]*?(<\/h[12]>)/g,(m,a,b)=>k<H.length?a+H[k++]+b:(k++,m));
-const fix=`<script>addEventListener('load',()=>document.querySelectorAll('h2').forEach(t=>{const s=t.closest('.yb');if(/pluie|Priorités/.test(t.textContent))s&&(s.style.display='none')}));document.querySelectorAll('.yl,.yh .sub').forEach(e=>e.hidden=true)<\/script>`;
+const fix=`<script>addEventListener('load',()=>document.querySelectorAll('h2').forEach(t=>{const s=t.closest('.yb');if(/pluie|Priorités/.test(t.textContent)){const c=/pluie/.test(t.textContent)?t.parentElement:s;c&&(c.style.display='none')}}));document.querySelectorAll('.yl,.yh .sub').forEach(e=>e.hidden=true)<\/script>`;
 return{html:h.replace(/<\/body>(?![\s\S]*<\/body>)/,fix+'</body>'),name:'Rapport_flotte_Yassir_'+per.replace(/ /g,'_')+'.html'}}
 const sel=document.createElement('select');sel.style.cssText='padding:6px;border-radius:12px';
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,0)+'-'+String(d.getDate()).padStart(2,0),monday=t=>{const d=new Date(t);d.setDate(d.getDate()-(d.getDay()+6)%7);return d},
