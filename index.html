@@ -837,7 +837,7 @@ th{font-weight:600}
   function ordersLoaded(){ try{ return typeof ALL_ROWS!=='undefined'&&ALL_ROWS&&ALL_ROWS.length>0; }catch(e){ return false; } }
   async function waitFor(cond,ms){ var t0=Date.now(); while(!cond()){ if(Date.now()-t0>ms) return false; await sleep(300); } return true; }
   function pick(id,files){ var el=$(id); if(!el) throw new Error('champ '+id+' introuvable'); var dt=new DataTransfer(); files.forEach(function(f){ dt.items.add(f); }); el.files=dt.files; el.dispatchEvent(new Event('change',{bubbles:true})); }
-  async function handleImport(kind,files){
+  async function handleImport(kind,files,replace){
     var names=files.map(function(f){ return f.name; });
     try{
       if(!(await waitFor(function(){ return typeof window.drvImport==='function'&&typeof window.pxRender==='function'; },60000))) throw new Error('page pas prête');
@@ -845,7 +845,7 @@ th{font-weight:600}
       var i;
       if(kind==='livreurs'){ for(i=0;i<files.length;i++){ await window.drvImport(files[i]); await sleep(300); } }
       else if(kind==='mallettes'){ for(i=0;i<files.length;i++){ pick('brFile',[files[i]]); await sleep(1500); } }
-      else if(kind==='reviews'){ window.pxRender('reviews'); await sleep(200); pick('rvFile',files); await sleep(2500); }
+      else if(kind==='reviews'){ window.pxRender('reviews'); await sleep(200); window.__rvReplace=!!replace; pick('rvFile',files); await sleep(2500); }
       else if(kind==='accept'){ window.pxRender('accept'); await sleep(200); pick('acFile',files); await sleep(2500); }
       else if(kind==='fleet'){ window.pxRender('fleet'); await sleep(200); pick('flFile',files); await sleep(2500); }
       else if(kind==='formes'){ window.pxRender('trained'); await sleep(200); for(i=0;i<files.length;i++){ pick('trFile',[files[i]]); await sleep(2000); } }
@@ -880,11 +880,21 @@ th{font-weight:600}
           var key=imp.kind+'/'+n, sig=f.size+'|'+Math.round(f.lastModified);
           if(!all&&sigEq(man[key],sig)&&!(imp.kind==='blocage'&&window.BLK&&window.BLK.empty&&window.BLK.empty())&&!(imp.kind==='malus'&&window.mbEmpty&&window.mbEmpty())) continue; todo.push({name:n,file:f,key:key,sig:sig});
         }
+        var whole=imp.kind==='reviews', set='';
+        if(whole){
+          var every=[];
+          for await (var e1 of dirH.entries()){ var n1=e1[0]; if(e1[1].kind!=='file'||n1.indexOf('~$')===0||n1.charAt(0)==='.'||!imp.ext.test(n1)||MALRE.test(n1)) continue;
+            var f1=await e1[1].getFile(); every.push({name:n1,file:f1,key:imp.kind+'/'+n1,sig:f1.size+'|'+Math.round(f1.lastModified)}); }
+          set=every.map(function(t){ return t.name+'|'+t.sig; }).sort().join(';');
+          if(later||(!all&&man['reviews/__set']===set)) continue;
+          if(!every.length){ if(man['reviews/__set']){ localStorage.removeItem('yassirReviewsV1'); man['reviews/__set']=''; await writeManifest(man); toast('Dossier « Avis clients » vide : avis retirés.'); } continue; }
+          todo=every;
+        }
         if(!todo.length) continue;
         todo.sort(function(x,y){ return x.name<y.name?-1:1; });
-        var r=await handleImport(imp.kind,todo.map(function(t){ return t.file; }));
+        var r=await handleImport(imp.kind,todo.map(function(t){ return t.file; }),whole);
         Y.impMsg=Y.impMsg||{}; todo.forEach(function(t){ Y.impMsg[t.key]=r.ok?'':r.message; });
-        if(r.ok){ todo.forEach(function(t){ man[t.key]=t.sig; }); await writeManifest(man); }
+        if(r.ok){ todo.forEach(function(t){ man[t.key]=t.sig; }); if(whole) man['reviews/__set']=set; await writeManifest(man); }
         toast(r.message);
       }
       if(later) setTimeout(function(){ runImports(false); },3000);
@@ -5848,14 +5858,14 @@ function parseReviews(wb){ const out=[]; wb.SheetNames.forEach(sn=>{ const ws=wb
       let ph=ex('customer phone','user_phone'); if(typeof ph==='number') ph=Math.round(ph); ph=normPhone(ph);
       out.push({d:d||TODAY(),d0:d?0:1,u:uid,r:S(ex('restaurant')).slice(0,60),t,k:rt,c:S(ex('comment')).replace(/\s+/g,' ').slice(0,200),o:S(ex('rating options','rating_options')).slice(0,120),p:ph.length>=8?ph:'',y:S(ex('type de recla')).slice(0,25),f:S(ex('perimetre')).slice(0,18),ff:S(ex('feedback fleet')).slice(0,140)}); }); });
   return out; }
-function importReviews(files,msg){ const old=LS(RVK,[]), mp=new Map(old.map(r=>[r.u+'|'+r.t+'|'+r.k+'|'+(r.c||'').slice(0,30),r])); let add=0,upd=0,pend=files.length,tot=0; const stp=Math.floor(Date.now()/1000);
-  const fin=()=>{ if(--pend>0) return; const lim=dnOf(TODAY())-180; let arr=[...mp.values()].filter(r=>dnOf(r.d)>=lim).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,8000); try{ localStorage.setItem(RVK,JSON.stringify(arr)); RM=null; RVS='last'; RVC='all'; RVW=999; RVN=0; RVF='all'; render('reviews'); msg('✅ '+tot+' avis lus : '+add+' nouveau(x), '+upd+' déjà connu(s). Base : '+arr.length+' avis.',true); }catch(e){ msg('Stockage plein : '+e.message); } };
+function importReviews(files,msg){ const rep=!!window.__rvReplace; window.__rvReplace=false; const old=rep?[]:LS(RVK,[]), mp=new Map(old.map(r=>[r.u+'|'+r.t+'|'+r.k+'|'+(r.c||'').slice(0,30),r])); let add=0,upd=0,pend=files.length,tot=0; const stp=Math.floor(Date.now()/1000);
+  const fin=()=>{ if(--pend>0) return; const lim=dnOf(TODAY())-180; let arr=[...mp.values()].filter(r=>dnOf(r.d)>=lim).sort((a,b)=>b.d.localeCompare(a.d)).slice(0,8000); if(rep&&!tot){ render('reviews'); return; } try{ localStorage.setItem(RVK,JSON.stringify(arr)); RM=null; RVS='last'; RVC='all'; RVW=999; RVN=0; RVF='all'; render('reviews'); msg('✅ '+tot+' avis lus : '+add+' nouveau(x), '+upd+' déjà connu(s). Base : '+arr.length+' avis.',true); }catch(e){ msg('Stockage plein : '+e.message); } };
   [...files].forEach(f=>{ const rd=new FileReader(); rd.onerror=()=>fin(); rd.onload=()=>{ try{ const wb=XLSX.read(rd.result,{type:'array',cellDates:true}); parseReviews(wb).forEach(r=>{ tot++; const k=r.u+'|'+r.t+'|'+r.k+'|'+(r.c||'').slice(0,30), o=mp.get(k); if(o){ upd++; mp.set(k,{...o,...r,d:r.d0?o.d:r.d,d0:r.d0&&o.d0,i:o.i||stp}); } else{ add++; mp.set(k,{...r,i:stp}); } }); }catch(e){ msg('Fichier illisible : '+e.message); } fin(); }; rd.readAsArrayBuffer(f); }); }
 let RM=null;
 function matchRev(){ const {P0}=C(), RV=LS(RVK,[]); if(RM&&RM.k===P0&&RM.n===RV.length) return RM.rows; const nid=s=>S(s).toUpperCase().replace(/\s+/g,''), dg=s=>S(s).replace(/\D/g,'').slice(-13), byId=new Map(), byDg=new Map(), byPR=new Map(), rc=new Map();
   P0.forEach(x=>{ if(x.id){ byId.set(nid(x.id),x); const g=dg(x.id); if(g.length>=10) byDg.set(g,x); } if(x.cph&&x.resto){ const k=x.cph+'|'+NRM(x.resto); (byPR.get(k)||byPR.set(k,[]).get(k)).push(x); } const rk=NRM(x.resto), o=rc.get(rk)||rc.set(rk,{}).get(rk); o[x.city]=(o[x.city]||0)+1; });
   const rcity=new Map(); rc.forEach((o,k)=>{ const e=Object.entries(o).sort((a,b)=>b[1]-a[1]), tot=sum(e.map(x=>x[1])); if(e[0][1]/tot>=.7) rcity.set(k,e[0][0]); });
-  const rows=RV.map(r=>{ const dd=dnOf(r.d); let x=byId.get(nid(r.u))||byDg.get(dg(r.u)), m='id'; if(!x&&r.p){ const L=byPR.get(r.p+'|'+NRM(r.r)); if(L){ x=L.slice().sort((a,b)=>Math.abs(a.dn-dd)-Math.abs(b.dn-dd))[0]; if(x&&Math.abs(x.dn-dd)>3) x=null; m='tel'; } }
+  const rows=RV.filter(r=>byId.has(nid(r.u))||byDg.has(dg(r.u))).map(r=>{ const dd=dnOf(r.d); let x=byId.get(nid(r.u))||byDg.get(dg(r.u)), m='id'; if(!x&&r.p){ const L=byPR.get(r.p+'|'+NRM(r.r)); if(L){ x=L.slice().sort((a,b)=>Math.abs(a.dn-dd)-Math.abs(b.dn-dd))[0]; if(x&&Math.abs(x.dn-dd)>3) x=null; m='tel'; } }
     let city=x?x.city:null; if(!x){ const c=rcity.get(NRM(r.r)); if(c){ city=c; m='resto'; } else m='none'; }
     return {...r,city:city||'Non identifié',zone:x?x.zone:'',dk:x?(x.ph||x.drv):'',dn:x?x.drv:'',dp:x?x.ph:'',m,dnum:dd,od:x?x.dn:null,tags:tagsOf(r.o,r.c)}; });
   RM={k:P0,n:RV.length,rows}; return rows; }
@@ -5899,7 +5909,7 @@ function rReviews(h){ const RV=LS(RVK,[]), all=matchRev(), cs=[...new Set(all.ma
   const rg=new Map(); X.forEach(r=>{ const c=r.city||'Non identifié', o=rg.get(c)||rg.set(c,{c,n:0,s:0,sn:0,neg:0,drv:new Set(),tags:{}}).get(c); o.n++; if(r.k!=null){ o.s+=r.k; o.sn++; } if(revNeg(r)) o.neg++; if(r.dk) o.drv.add(r.dk); r.tags.forEach(t=>o.tags[t]=(o.tags[t]||0)+1); });
   const RG=[...rg.values()].map(o=>({...o,p:o.n?o.neg/o.n*100:0,top:Object.entries(o.tags).sort((a,b)=>b[1]-a[1])[0]})), stt=o=>o.p>=15?['🔴 Critique','#c9563f']:o.p>=8?['🟠 À surveiller','#cf9d1a']:['🟢 Correct','#33996b'];
   T($('pxRvG'),[{l:'Région',k:'g',v:o=>o.c,f:o=>'<b>'+esc(o.c)+'</b>'},{l:'Avis',k:'n',v:o=>o.n,f:o=>o.n},{l:'Note moy.',k:'m',v:o=>o.sn?o.s/o.sn:null,f:o=>o.sn?f1(o.s/o.sn)+' ★':'—'},{l:'Négatifs',k:'x',v:o=>o.neg,f:o=>o.neg?'<b style="color:#c9563f">'+o.neg+'</b>':0},{l:'% négatifs',k:'p',v:o=>o.p,f:o=>f1(o.p)+' %'},{l:'Livreurs concernés',k:'l',v:o=>o.drv.size,f:o=>o.drv.size},{l:'Motif n°1',f:o=>o.top?esc(o.top[0])+' <span style="color:var(--sub)">('+o.top[1]+')</span>':'—'},{l:'Statut',f:o=>{ const t=stt(o); return '<b style="color:'+t[1]+'">'+t[0]+'</b>'; }}],RG,{k:'x',d:-1},30);
-  if(!all.length) $('rvSum').innerHTML='<span style="color:var(--sub)">Aucun avis importé : utilise le bouton « Importer » ci-dessus.</span>';
+  if(!all.length) $('rvSum').innerHTML='<span style="color:var(--sub)">'+(RV.length?'Aucun des '+RV.length+' avis importés ne correspond aux commandes chargées : importe les commandes des mêmes dates.':'Aucun avis importé : utilise le bouton « Importer » ci-dessus.')+'</span>';
   else{
     const SL=[], avgAll=rk.length?f1(avg(rk.map(r=>r.k)))+' ★':'—', ratt=pc(nid.length,all.length);
     SL.push('📊 <b>Vue d’ensemble</b> — '+X.length+' avis sur '+per+', note moyenne <b>'+avgAll+'</b>, <b>'+nneg+'</b> avis négatif'+(nneg>1?'s':'')+(X.length?' ('+f1(nneg/X.length*100)+' %)':'')+'.');
