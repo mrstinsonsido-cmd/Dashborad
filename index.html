@@ -8194,6 +8194,15 @@ function buildDeck(pres,W){
         card(1,'CAUSE PRINCIPALE À '+bh.l,fit(c1[0][0]),c1[0][1].n+' pertes sur '+tot,'E0A100');
         card(2,'ACTION PROPOSÉE',c1[0][1].a,c1[1]?'Ensuite : '+fit(c1[1][0])+' ('+c1[1][1].n+')':'À suivre la semaine prochaine',P); } }
     s.addText('Vert : moins de 10 % perdues • Orange : 10 à 20 % • Rouge : 20 % ou plus',{x:0.4,y:1.05,w:9.2,h:0.22,fontFace:'Arial',fontSize:8.5,color:SUB,align:'right',margin:0,isTextBox:true});
+    if(bh){ const hi=hm.hours.indexOf(parseInt(bh.l,10)), h=parseInt(bh.l,10);
+      s=base('Comment calcule-t-on le chiffre de '+bh.l+' ?','On additionne toutes les commandes passées entre '+h+'h et '+(h+1)+'h, jour par jour.');
+      const cel=(t,o)=>({text:String(t),options:Object.assign({fontSize:12,align:'center',color:INK,fill:{color:BG}},o||{})});
+      const hd=['Jour','Commandes','Non livrées','Taux perdu'].map(t=>cel(t,{bold:true,color:'FFFFFF',fill:{color:P}}));
+      const lignes=hm.rows.map(r=>{ const z=r.cells[hi], f=z?Math.round(z.n*z.pct/100):0;
+        return z?[cel(DJ[r.lab],{bold:true}),cel(z.n),cel(f),cel(Math.round(z.pct)+' %',{bold:true,color:z.pct>=20?RD:z.pct>=10?'E0A100':GR})]:[cel(DJ[r.lab],{bold:true}),cel('moins de 5, non compté',{colspan:3,color:SUB})]; });
+      const total=[cel('TOTAL',{bold:true}),cel(bh.n,{bold:true}),cel(bh.f,{bold:true}),cel(Math.round(bh.p)+' %',{bold:true,color:RD})];
+      s.addTable([hd].concat(lignes,[total]),{x:0.4,y:1.1,w:9.2,colW:[2.6,2.2,2.2,2.2],rowH:0.34,fontFace:'Arial',border:{type:'solid',pt:1,color:'FFFFFF'}});
+      s.addText(bh.f+' ÷ '+bh.n+' = '+Math.round(bh.p)+' %  →  environ '+Math.round(bh.p/10)+' commande(s) perdue(s) sur 10',{x:0.4,y:4.5,w:9.2,h:0.5,fontFace:'Arial',fontSize:18,bold:true,color:P,align:'center',margin:0,isTextBox:true}); }
   }
   // 4 availability
   s=base('Driver Availability',HL.av);
