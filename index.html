@@ -7841,7 +7841,7 @@ function scan(m){
     const dn=Math.floor(d.getTime()/DAY), wi=Math.floor((dn-base)/7); if(wi<0||wi>2) continue;
     const city=S(r['city'])||'—'; let a=st[wi].get(city); if(!a){ a=mk(); st[wi].set(city,a); }
     a.n++; if((toNum(r['returned Earning'])||0)>0) a.ret++;
-    if(wi===2){ const hh=hourOf(r['order time']); if(hh!=null){ if(!a.hm) a.hm=new Array(168); const ix=d.getUTCDay()*24+hh; let cc=a.hm[ix]; if(!cc) cc=a.hm[ix]={n:0,f:0,drv:new Set()}; cc.n++; if(cl!=='delivered') cc.f++; else { const dv1=S(r['driver name']); if(dv1) cc.drv.add(dv1); } } }
+    if(wi===2){ const hh=hourOf(r['order time']); if(hh!=null){ if(!a.hm) a.hm=new Array(168); const ix=d.getUTCDay()*24+hh; let cc=a.hm[ix]; if(!cc) cc=a.hm[ix]={n:0,f:0,drv:new Set()}; cc.n++; if(cl!=='delivered'){ cc.f++; const q=S(r['cancellation reason']||r['cancellation reason '])||'Sans motif'; (cc.why||(cc.why={}))[q]=(cc.why[q]||0)+1; } else { const dv1=S(r['driver name']); if(dv1) cc.drv.add(dv1); } } }
     if(cl==='delivered'){ a.d++; const dt=toNum(r['delivery time(M)']); if(dt!=null){ a.sdt+=dt; a.ndt++; if(dt>=0&&dt<45) a.in45++; }
       const ty=S(r['Driver Type']), tl=ty.toLowerCase(); if(tl==='freelance box') a.box++; else if(tl==='freelance'||tl==='freelancer') a.fr++; else if(/prestat/.test(tl)) a.pres++; a.types[ty||'—']=(a.types[ty||'—']||0)+1;
       const dv=S(r['driver name']); if(dv){ a.drv.add(dv); a.cnt.set(dv,(a.cnt.get(dv)||0)+1); } }
@@ -7850,7 +7850,7 @@ function scan(m){
   return st; }
 function inSet(set,city){ return !set||!set.size||set.has(nrm(city)); }
 function agg(map,set){
-  const t=mk(); map.forEach((a,c)=>{ if(!inSet(set,c)) return; t.n+=a.n; t.d+=a.d; t.sdt+=a.sdt; t.ndt+=a.ndt; t.in45+=a.in45; t.npc+=a.npc; t.nda+=a.nda; t.ret+=a.ret; t.box+=a.box; t.fr+=a.fr; t.pres+=a.pres; t.adm+=a.adm; t.cli+=a.cli; t.rst+=a.rst; a.cnt.forEach((v,k)=>t.cnt.set(k,(t.cnt.get(k)||0)+v)); if(a.hm) a.hm.forEach((c0,ix)=>{ if(!c0) return; if(!t.hm) t.hm=new Array(168); let u=t.hm[ix]; if(!u) u=t.hm[ix]={n:0,f:0,drv:new Set()}; u.n+=c0.n; u.f+=c0.f; c0.drv.forEach(x=>u.drv.add(x)); });
+  const t=mk(); map.forEach((a,c)=>{ if(!inSet(set,c)) return; t.n+=a.n; t.d+=a.d; t.sdt+=a.sdt; t.ndt+=a.ndt; t.in45+=a.in45; t.npc+=a.npc; t.nda+=a.nda; t.ret+=a.ret; t.box+=a.box; t.fr+=a.fr; t.pres+=a.pres; t.adm+=a.adm; t.cli+=a.cli; t.rst+=a.rst; a.cnt.forEach((v,k)=>t.cnt.set(k,(t.cnt.get(k)||0)+v)); if(a.hm) a.hm.forEach((c0,ix)=>{ if(!c0) return; if(!t.hm) t.hm=new Array(168); let u=t.hm[ix]; if(!u) u=t.hm[ix]={n:0,f:0,drv:new Set()}; u.n+=c0.n; u.f+=c0.f; c0.drv.forEach(x=>u.drv.add(x)); for(const q in c0.why){ (u.why||(u.why={}))[q]=(u.why[q]||0)+c0.why[q]; } });
     a.drv.forEach(x=>t.drv.add(x)); for(const k in a.types) t.types[k]=(t.types[k]||0)+a.types[k]; });
   return {n:t.n,d:t.d,succ:r2(pctOf(t.d,t.n)),dt:t.ndt?r2(t.sdt/t.ndt):null,inT:r2(pctOf(t.in45,t.ndt)),in45:t.in45,npc:t.npc,npcR:r4(pctOf(t.npc,t.n)),nda:t.nda,ndaR:r4(pctOf(t.nda,t.n)),ret:t.ret,retR:r2(pctOf(t.ret,t.d)),
     box:t.box,free:t.fr,brand:r2(pctOf(t.box,t.d)),pres:t.pres,drv:t.drv.size,types:t.types,adm:t.adm,cli:t.cli,rst:t.rst,drvSet:t.drv,cnt:t.cnt,hm:t.hm}; }
@@ -7874,7 +7874,7 @@ function buildHm(cells){
   if(!cells) return null; const DN=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'], order=[1,2,3,4,5,6,0]; let h0=24,h1=-1;
   cells.forEach((c,ix)=>{ if(c&&c.n>=3){ const h=ix%24; if(h<h0) h0=h; if(h>h1) h1=h; } }); if(h1<0) return null;
   const hours=[]; for(let h=h0;h<=h1;h++) hours.push(h);
-  const rows=order.map((dw,ri)=>({lab:DN[ri],cells:hours.map(h=>{ const c=cells[dw*24+h]; if(!c||c.n<5) return null; return {n:c.n,pct:r2(c.f/c.n*100),load:c.drv.size?r2(c.n/c.drv.size):null,lab:DN[ri]+' '+h+'h–'+(h+1)+'h'}; })}));
+  const rows=order.map((dw,ri)=>({lab:DN[ri],cells:hours.map(h=>{ const c=cells[dw*24+h]; if(!c||c.n<5) return null; return {why:c.why,n:c.n,pct:r2(c.f/c.n*100),load:c.drv.size?r2(c.n/c.drv.size):null,lab:DN[ri]+' '+h+'h–'+(h+1)+'h'}; })}));
   const flat=rows.flatMap(r=>r.cells.filter(Boolean)).filter(c=>c.n>=10), red=flat.filter(c=>c.pct>=20).length;
   return {hours,rows,n:flat.length,redPct:flat.length?r2(red/flat.length*100):null,worst:flat.slice().sort((a,b)=>b.pct-a.pct)[0],peak:flat.filter(c=>c.load!=null).sort((a,b)=>b.load-a.load)[0]}; }
 
@@ -8183,10 +8183,16 @@ function buildDeck(pres,W){
       s.addShape('rect',{x:bx+bw*0.15,y:y0-hh,w:bw*0.7,h:hh,fill:{color:col},line:{color:col,width:0}});
       tx(Math.round(x.p)+' %',bx,y0-hh-0.27,bw,0.24,{bold:true,fontSize:11}); tx(x.l,bx,y0+0.05,bw,0.22,{color:SUB}); });
     const card=(i,t,big,sub,col)=>{ const x=0.4+i*3.1; s.addShape('rect',{x,y:3.9,w:2.95,h:1.15,fill:{color:BG},line:{color:col,width:1.5}});
-      tx(t,x+0.1,3.97,2.75,0.25,{bold:true,color:SUB,fontSize:9}); tx(big,x+0.1,4.26,2.75,0.4,{bold:true,fontSize:20,color:col}); tx(sub,x+0.1,4.7,2.75,0.28,{fontSize:9,color:SUB}); };
-    if(bh) card(0,'HEURE LA PLUS DIFFICILE',bh.l,bh.f+' commandes perdues sur '+bh.n,RD);
-    if(bd) card(1,'JOUR LE PLUS DIFFICILE',bd.l,bd.f+' commandes perdues sur '+bd.n,'E0A100');
-    if(bh) card(2,'ACTION PROPOSÉE','Renforcer '+bh.l,'Vérifier la cause et ajouter des livreurs',P);
+      tx(t,x+0.1,3.97,2.75,0.25,{bold:true,color:SUB,fontSize:9}); tx(big,x+0.1,4.26,2.75,0.4,{bold:true,fontSize:16,fit:'shrink',color:col}); tx(sub,x+0.1,4.7,2.75,0.28,{fontSize:9,color:SUB}); };
+    if(bh){ const hi=hm.hours.indexOf(parseInt(bh.l,10)), why={};
+      hm.rows.forEach(r=>{ const z=r.cells[hi]; if(z) for(const q in z.why) why[q]=(why[q]||0)+z.why[q]; });
+      const RULES=[[/unreachable|unavailable|injoignable/i,'Client injoignable','Rappeler vite le client'],[/stock|rupture/i,'Rupture de produits','Mettre à jour les stocks'],[/closed|ferm/i,'Partenaire fermé','Vérifier les ouvertures'],[/outside business/i,'Hors horaires','Corriger les horaires'],[/modify|mistake|modifier|erreur/i,'Erreur ou modification client','Faire vérifier le panier'],[/driver|livreur/i,'Manque de livreurs','Renforcer les livreurs'],[/technical|technique/i,'Problème technique','Alerter le partenaire']];
+      const G={}; for(const q in why){ const m=RULES.find(x=>x[0].test(q)), k=m?m[1]:q; (G[k]||(G[k]={n:0,a:m?m[2]:'Analyser avec l’équipe'})).n+=why[q]; }
+      const c1=Object.entries(G).sort((u,v)=>v[1].n-u[1].n), tot=c1.reduce((t,x)=>t+x[1].n,0);
+      card(0,'HEURE LA PLUS DIFFICILE',bh.l,bh.f+' commandes perdues sur '+bh.n+(bd?' • jour : '+bd.l:''),RD);
+      if(c1.length){ const fit=t=>t.length>24?t.slice(0,23)+'…':t;
+        card(1,'CAUSE PRINCIPALE À '+bh.l,fit(c1[0][0]),c1[0][1].n+' pertes sur '+tot,'E0A100');
+        card(2,'ACTION PROPOSÉE',c1[0][1].a,c1[1]?'Ensuite : '+fit(c1[1][0])+' ('+c1[1][1].n+')':'À suivre la semaine prochaine',P); } }
     s.addText('Vert : moins de 10 % perdues • Orange : 10 à 20 % • Rouge : 20 % ou plus',{x:0.4,y:1.05,w:9.2,h:0.22,fontFace:'Arial',fontSize:8.5,color:SUB,align:'right',margin:0,isTextBox:true});
   }
   // 4 availability
